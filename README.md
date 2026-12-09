@@ -123,14 +123,6 @@ Open `http://127.0.0.1:8000` in your browser.
 
 ---
 
-## ⚠️ Assumptions & Limitations
-
-- **Single-day schedule:** `parse_clock_minutes` validates `00:00`–`23:59` (`start_time < end_time`), so multi-day or past-midnight events are not modeled.
-- **Revision cap:** `MAX_REVISION_ROUNDS = 2` limits retries to keep latency bounded; if an LLM still fails a check on round 2, the plan returns with a `Reviewed (2 rounds)` badge instead of `Checked and approved`.
-- **In-memory state:** No database is used; generated plans and checklist ticks exist only in browser memory until copied or downloaded.
-- **Static prompt catalog:** `app.state.prompt_catalog` is loaded once at startup.
-
----
 
 ## 👤 Author
 
