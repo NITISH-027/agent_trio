@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import structlog
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
@@ -34,6 +35,11 @@ def _build_orchestrator() -> EventTrioOrchestrator:
 def create_app() -> FastAPI:
     """Construct and configure the FastAPI application."""
     configure_logging()
+    if not get_settings().gemini_api_key.strip():
+        structlog.get_logger("startup").warning(
+            "gemini_api_key_missing",
+            detail="GEMINI_API_KEY is not set in environment; running in demo mode.",
+        )
     application = FastAPI(
         title="The Agent Trio — AI Event Planner",
         version="0.1.0",

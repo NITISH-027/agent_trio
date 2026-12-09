@@ -11,10 +11,16 @@ export function App() {
   const { isLoading, error, trace, plan, startPlanning, reset } =
     useEventPlannerStream();
   const [prompts, setPrompts] = useState<Record<string, string>>({});
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [lastBrief, setLastBrief] = useState<EventBriefInput | null>(null);
   const [viewTrace, setViewTrace] = useState(false);
 
   useEffect(() => {
+    fetch("/health")
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("Failed"))))
+      .then((data) => setIsDemoMode(data.mode === "demo"))
+      .catch(() => setIsDemoMode(false));
+
     fetch("/api/prompts")
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("Failed"))))
       .then((data) => setPrompts(data.prompts ?? {}))
@@ -75,6 +81,7 @@ export function App() {
     <EventForm
       isLoading={isLoading}
       error={error}
+      isDemoMode={isDemoMode}
       onSubmit={handleSubmit}
       onRetry={handleRetry}
     />

@@ -7,6 +7,7 @@ import { BrandLogo } from "./BrandMark";
 interface EventFormProps {
   isLoading: boolean;
   error: string | null;
+  isDemoMode?: boolean;
   onSubmit: (brief: EventBriefInput) => void;
   onRetry: () => void;
 }
@@ -16,6 +17,7 @@ const EVENT_PRESETS = ["College Fest", "Workshop", "Birthday"] as const;
 export function EventForm({
   isLoading,
   error,
+  isDemoMode = false,
   onSubmit,
   onRetry,
 }: EventFormProps) {
@@ -54,6 +56,11 @@ export function EventForm({
         <p className="mt-2.5 text-sm text-zinc-500 sm:text-base">
           Mastermind plans. Workhorse builds. Devil&apos;s Advocate checks.
         </p>
+        {isDemoMode && (
+          <p className="mt-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-medium text-amber-800">
+            Demo mode: GEMINI_API_KEY is not set; using offline fallback planner.
+          </p>
+        )}
       </div>
 
       <form

@@ -89,7 +89,7 @@ cd frontend && npm run lint && npm run build
 
 ## Deploying to Render
 
-1. Push this repository to a public GitHub repository on `main`.
-2. In Render, choose **New + -> Blueprint** (or **Web Service -> Docker**), connect the repository, and set `GEMINI_API_KEY` in Environment Variables.
-3. Render builds the multi-stage `Dockerfile` and verifies `/health`.
+1. Push this repository (`https://github.com/NITISH-027/agent_trio.git`) to `main`.
+2. In Render, choose **New + -> Blueprint** (or **Web Service -> Docker**), connect `NITISH-027/agent_trio`, and set `GEMINI_API_KEY` in Environment Variables.
+3. Render builds the multi-stage [Dockerfile](Dockerfile) and verifies `/health`.
 4. Update the **Live Demo** URL at the top of this `README.md` once deployed.
