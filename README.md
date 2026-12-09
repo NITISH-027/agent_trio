@@ -26,10 +26,10 @@ flowchart LR
 
 ## Key Features
 
-- **Live Agent War-Room (SSE):** Watch Mastermind, Workhorse, and Devil's Advocate collaborate in real time with status pills, step assignments, revision round badges, and critique blockers via `/api/plan/stream`.
-- **Practical Outputs:** Tabbed **Schedule**, **Budget Split** (with allocation bar & remaining reserve), and **Checklist** (interactive check-off state) plus **1-click Copy / Download Markdown** export.
+- **3-State Workspace Flow:** Clean Event Brief form → Live **Agent Trio at work** timeline (SSE) → **Your plan is ready** with Schedule, Donut Budget Split + **Budget verified** badge, and interactive Checklist.
+- **Practical Outputs:** Tabbed **Schedule**, **Budget**, and **Checklist** (starts unticked and user-tickable) plus **Copy as Markdown** and **Download JSON** export.
 - **Prompt Transparency:** Inspect the exact system prompts powering all three agents in the UI (**Prompts** drawer) or via `GET /api/prompts` and [PROMPTS.md](PROMPTS.md).
-- **Resilient by Design:** Powered by Google Gemini (`gemini-2.5-flash`) with explicit timeouts, bounded `tenacity` retries, RFC 9457 `application/problem+json` error responses, and a deterministic `SimulatedLlmGateway` fallback when running offline without `GEMINI_API_KEY`.
+- **Resilient by Design:** Powered by Google Gemini (`gemini-flash-lite-latest` with automatic fallback) with explicit timeouts, bounded `tenacity` retries, RFC 9457 `application/problem+json` error responses, and a deterministic `SimulatedLlmGateway` fallback when running offline without `GEMINI_API_KEY`.
 
 ---
 
@@ -80,7 +80,8 @@ uv run mypy app
 uv run lint-imports
 uv run deptry .
 uv run radon cc app -s -n C
-uv run pytest -q
+uv run vulture app --min-confidence 100
+uv run pytest -q   # includes unit, integration, Hypothesis & Schemathesis contract tests
 cd frontend && npm run lint && npm run build
 ```
 
