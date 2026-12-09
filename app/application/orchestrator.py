@@ -82,22 +82,18 @@ class EventTrioOrchestrator:
         on_trace: TraceCallback | None,
     ) -> tuple[WorkArtifact, CritiqueReport, int]:
         """Iterate Devil's Advocate audit and Workhorse revision up to cap."""
-        current, final_critique, rounds_used = (
-            artifact,
-            CritiqueReport(is_approved=True, summary="Approved."),
-            0,
-        )
+        current, critique, rounds_used = artifact, CritiqueReport(True, "Approved."), 0
         for round_num in range(1, MAX_REVISION_ROUNDS + 1):
             rounds_used = round_num
-            final_critique = await self._audit_and_emit(
+            critique = await self._audit_and_emit(
                 brief, current, round_num, trace_log, on_trace
             )
-            if final_critique.is_approved or round_num == MAX_REVISION_ROUNDS:
+            if critique.is_approved or round_num == MAX_REVISION_ROUNDS:
                 break
             current = await self._revise_and_emit(
-                brief, current, final_critique.issues, round_num, trace_log, on_trace
+                brief, current, critique.issues, round_num, trace_log, on_trace
             )
-        return current, final_critique, rounds_used
+        return current, critique, rounds_used
 
     async def _audit_and_emit(
         self,

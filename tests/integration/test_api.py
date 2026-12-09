@@ -176,11 +176,10 @@ def test_unexpected_exception_returns_opaque_500_and_sse_error(
         "guest_count": 20,
     }
     with TestClient(app, raise_server_exceptions=False) as safe_client:
-        health = safe_client.get("/health")
-        assert health.headers["x-content-type-options"] == "nosniff"
         resp = safe_client.post("/api/plan", json=payload)
         assert resp.status_code == 500
         assert resp.headers["content-type"].startswith("application/problem+json")
+        assert resp.headers["x-content-type-options"] == "nosniff"
         assert resp.json()["title"] == "InternalServerError"
 
         sse = safe_client.post("/api/plan/stream", json=payload)

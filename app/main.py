@@ -32,28 +32,26 @@ def _build_orchestrator() -> EventTrioOrchestrator:
     return EventTrioOrchestrator(llm_gateway=gateway)
 
 
+def _mount_static_spa(application: FastAPI) -> None:
+    """Serve the built React frontend when app/static exists."""
+    if STATIC_DIR.is_dir():
+        application.mount(
+            "/", StaticFiles(directory=str(STATIC_DIR), html=True), name="spa"
+        )
+
+
 def create_app() -> FastAPI:
     """Construct and configure the FastAPI application."""
     configure_logging()
     if not get_settings().gemini_api_key.strip():
-        structlog.get_logger("startup").warning(
-            "gemini_api_key_missing",
-            detail="GEMINI_API_KEY is not set in environment; running in demo mode.",
-        )
-    application = FastAPI(
-        title="The Agent Trio — AI Event Planner",
-        version="0.1.0",
-        description="Mastermind, Workhorse, and Devil's Advocate event planner.",
-    )
+        structlog.get_logger("startup").warning("gemini_api_key_missing", mode="demo")
+    application = FastAPI(title="The Agent Trio — AI Event Planner", version="0.1.0")
     application.state.orchestrator_factory = _build_orchestrator
     application.state.prompt_catalog = get_prompt_catalog()
     application.middleware("http")(canonical_request_logging)
     register_exception_handlers(application)
     application.include_router(router)
-    if STATIC_DIR.is_dir():
-        application.mount(
-            "/", StaticFiles(directory=str(STATIC_DIR), html=True), name="spa"
-        )
+    _mount_static_spa(application)
     return application
 
 

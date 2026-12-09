@@ -10,12 +10,7 @@ import structlog
 from fastapi import Request, Response
 
 from app.api.config import get_settings
-
-_SECURITY_HEADERS = {
-    "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY",
-    "referrer-policy": "strict-origin-when-cross-origin",
-}
+from app.api.errors import SECURITY_HEADERS
 
 
 def configure_logging() -> None:
@@ -50,7 +45,7 @@ async def canonical_request_logging(
         response = await call_next(request)
         status_code = response.status_code
         response.headers["x-request-id"] = request_id
-        for header, value in _SECURITY_HEADERS.items():
+        for header, value in SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)
         return response
     finally:

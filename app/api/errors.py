@@ -8,6 +8,11 @@ from fastapi.responses import JSONResponse
 from app.domain.errors import AppError
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
+SECURITY_HEADERS = {
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "strict-origin-when-cross-origin",
+}
 
 
 def _request_id(request: Request) -> str:
@@ -23,7 +28,7 @@ def _problem_response(
     type_uri: str,
     extra: dict[str, object] | None = None,
 ) -> JSONResponse:
-    """Build an RFC 9457 application/problem+json response."""
+    """Build an RFC 9457 application/problem+json response with security headers."""
     payload: dict[str, object] = {
         "type": type_uri,
         "title": title,
@@ -34,7 +39,10 @@ def _problem_response(
         **(extra or {}),
     }
     return JSONResponse(
-        status_code=status, media_type=PROBLEM_MEDIA_TYPE, content=payload
+        status_code=status,
+        media_type=PROBLEM_MEDIA_TYPE,
+        headers=SECURITY_HEADERS,
+        content=payload,
     )
 
 

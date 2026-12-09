@@ -85,6 +85,11 @@ async def _stream_events(
             task.cancel()
 
 
+def _sse_frame(event_name: str, data_json: str) -> str:
+    """Format a single Server-Sent Events frame."""
+    return f"event: {event_name}\ndata: {data_json}\n\n"
+
+
 async def _run_stream_pipeline(
     payload: EventBriefRequest,
     orchestrator: EventTrioOrchestrator,
@@ -93,15 +98,18 @@ async def _run_stream_pipeline(
     """Run orchestrator and enqueue SSE trace, complete, or error frames."""
 
     async def on_trace(event: AgentTraceEvent) -> None:
-        await queue.put(f"event: trace\ndata: {json.dumps(asdict(event))}\n\n")
+        await queue.put(_sse_frame("trace", json.dumps(asdict(event))))
 
     try:
         plan = await orchestrator.execute(payload.to_domain(), on_trace=on_trace)
-        final_json = EventPlanResponse.from_domain(plan).model_dump_json()
-        await queue.put(f"event: complete\ndata: {final_json}\n\n")
+        await queue.put(
+            _sse_frame(
+                "complete", EventPlanResponse.from_domain(plan).model_dump_json()
+            )
+        )
     except AppError as exc:
         err = {"status": exc.status, "title": type(exc).__name__, "detail": exc.message}
-        await queue.put(f"event: error\ndata: {json.dumps(err)}\n\n")
+        await queue.put(_sse_frame("error", json.dumps(err)))
     except Exception as exc:  # noqa: BLE001 - top-level SSE boundary maps fatal errors to client event
         structlog.get_logger("http.sse").exception("sse_unhandled_error", exc_info=exc)
         err = {
@@ -109,6 +117,6 @@ async def _run_stream_pipeline(
             "title": "InternalServerError",
             "detail": "An unexpected internal error occurred.",
         }
-        await queue.put(f"event: error\ndata: {json.dumps(err)}\n\n")
+        await queue.put(_sse_frame("error", json.dumps(err)))
     finally:
         await queue.put(None)
