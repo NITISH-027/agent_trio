@@ -15,6 +15,25 @@ MINUTES_PER_HOUR = 60
 HOURS_PER_DAY = 24
 TIME_PARTS_COUNT = 2
 MAX_BUDGET_TOLERANCE = 0.01
+AGENT_ROLE_NAMES = frozenset(
+    {
+        "mastermind",
+        "workhorse",
+        "devils advocate",
+        "devil's advocate",
+        "system",
+        "ai",
+        "agent",
+    }
+)
+
+
+def is_budget_verified(brief: EventBrief, budget: tuple[BudgetItem, ...]) -> bool:
+    """Return True when budget items are non-negative and sum to total_budget."""
+    if not budget or any(item.allocated_amount < 0 for item in budget):
+        return False
+    total_spent = sum(item.allocated_amount for item in budget)
+    return abs(total_spent - brief.total_budget) <= MAX_BUDGET_TOLERANCE
 
 
 def validate_event_brief(brief: EventBrief) -> None:
@@ -108,7 +127,24 @@ def validate_budget(
                     f"budget {brief.total_budget:.2f} by {overrun:.2f}."
                 ),
                 fix_instruction=(
-                    f"Reduce allocations by at least {overrun:.2f} {brief.currency}."
+                    f"Reduce allocations by at least {overrun:.2f} {brief.currency} "
+                    "so total equals total_budget."
+                ),
+            )
+        )
+    elif abs(total_spent - brief.total_budget) > MAX_BUDGET_TOLERANCE:
+        diff = round(brief.total_budget - total_spent, 2)
+        issues.append(
+            CritiqueIssue(
+                severity="blocker",
+                category="budget_mismatch",
+                description=(
+                    f"Allocated total {total_spent:.2f} {brief.currency} differs "
+                    f"from budget {brief.total_budget:.2f} by {diff:.2f}."
+                ),
+                fix_instruction=(
+                    f"Reallocate categories so the budget split sums exactly to "
+                    f"{brief.total_budget:.2f} {brief.currency}."
                 ),
             )
         )
@@ -131,6 +167,22 @@ def validate_schedule(schedule: tuple[ScheduleItem, ...]) -> list[CritiqueIssue]
     issues: list[CritiqueIssue] = []
 
     for item in schedule:
+        owner_norm = item.owner.strip().lower().replace("_", " ")
+        if not owner_norm or owner_norm in AGENT_ROLE_NAMES:
+            issues.append(
+                CritiqueIssue(
+                    severity="blocker",
+                    category="invalid_schedule_owner",
+                    description=(
+                        f"'{item.title}' uses invalid owner '{item.owner}'; "
+                        "agent names are not allowed."
+                    ),
+                    fix_instruction=(
+                        "Assign a real event team role (e.g., 'Event Lead', "
+                        "'AV Team', 'Registration Desk')."
+                    ),
+                )
+            )
         start_min = parse_clock_minutes(item.start_time)
         end_min = parse_clock_minutes(item.end_time)
         if start_min is None or end_min is None:

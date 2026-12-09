@@ -74,7 +74,9 @@ export function AgentWarRoom({ trace, isLoading }: AgentWarRoomProps) {
                       {meta.name}
                     </span>
                     <span className="text-xs text-slate-400">
-                      Round {event.round_number}
+                      {event.agent === "mastermind"
+                        ? "Planning"
+                        : `Round ${event.round_number}`}
                     </span>
                   </div>
                   <span

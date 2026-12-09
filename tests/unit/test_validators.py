@@ -101,7 +101,7 @@ def test_should_pass_clean_artifact_with_zero_issues() -> None:
         ),
         budget=(
             BudgetItem("Venue", 20000.0, "Hall"),
-            BudgetItem("Food", 25000.0, "Catering"),
+            BudgetItem("Food", 30000.0, "Catering"),
         ),
         checklist=(ChecklistItem("Confirm AV", "2 days before", "high"),),
     )
@@ -115,3 +115,25 @@ def test_clock_minutes_property_bounds(hours: int, minutes: int) -> None:
     parsed = parse_clock_minutes(clock)
     assert parsed is not None
     assert 0 <= parsed < 24 * 60
+
+
+def test_should_reject_agent_name_as_schedule_owner_and_verify_budget_sum() -> None:
+    from app.domain.validators import is_budget_verified
+
+    brief = _sample_brief()
+    bad_artifact = WorkArtifact(
+        schedule=(ScheduleItem("09:00", "10:00", "Setup", "WORKHORSE"),),
+        budget=(BudgetItem("Venue", 40000.0, "Hall"),),
+        checklist=(ChecklistItem("Power", "1 week before", "high"),),
+    )
+    issues = validate_work_artifact(brief, bad_artifact)
+    categories = {issue.category for issue in issues}
+    assert "invalid_schedule_owner" in categories
+    assert "budget_mismatch" in categories
+    assert not is_budget_verified(brief, bad_artifact.budget)
+
+    exact_budget = (
+        BudgetItem("Venue", 30000.0, "Hall"),
+        BudgetItem("Food", 20000.0, "Catering"),
+    )
+    assert is_budget_verified(brief, exact_budget)

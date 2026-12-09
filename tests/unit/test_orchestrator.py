@@ -54,7 +54,7 @@ class FlawedThenFixedGateway:
                 ScheduleItem("09:00", "11:00", "Opening", "Host"),
                 ScheduleItem("11:00", "12:30", "Fixed Session", "Lead"),
             ),
-            budget=(BudgetItem("All", brief.total_budget * 0.9, "Within limit"),),
+            budget=(BudgetItem("All", brief.total_budget, "Exact match"),),
             checklist=(ChecklistItem("Confirm hall", "1 week before", "high"),),
         )
 

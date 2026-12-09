@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  CheckCircle2,
   CheckSquare,
   Clock,
   Copy,
@@ -49,6 +50,11 @@ export function PlanResults({ plan, prompts }: PlanResultsProps) {
   const totalAllocated = plan
     ? plan.artifact.budget.reduce((sum, item) => sum + item.allocated_amount, 0)
     : 0;
+  const isBudgetVerified = Boolean(
+    plan &&
+      plan.artifact.budget.length > 0 &&
+      Math.abs(totalAllocated - plan.brief.total_budget) <= 0.01,
+  );
 
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
@@ -146,8 +152,16 @@ export function PlanResults({ plan, prompts }: PlanResultsProps) {
         </div>
       ) : activeTab === "budget" ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm">
-            <span className="text-slate-300">Total Allocated</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="text-slate-300">Total Allocated</span>
+              {isBudgetVerified && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Budget verified
+                </span>
+              )}
+            </div>
             <span className="font-mono font-bold text-emerald-300">
               {totalAllocated.toLocaleString()} /{" "}
               {plan.brief.total_budget.toLocaleString()} {plan.brief.currency}
