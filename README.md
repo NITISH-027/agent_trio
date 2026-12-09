@@ -33,6 +33,15 @@ flowchart LR
 
 ---
 
+## Google Gemini Integration & Fallback Strategy
+
+- **Primary Model (`gemini-flash-lite-latest`):** Selected for low-latency (`~1.4s` per call), native `responseMimeType: "application/json"` structured output, and free-tier throughput across multi-round agent loops (`Mastermind → Workhorse → Devil's Advocate`).
+- **Automatic Model Fallback ([llm_gateway.py](app/adapters/llm_gateway.py)):** If a model alias returns HTTP `404`, `GeminiLlmGateway` automatically falls back across `gemini-flash-lite-latest` → `gemini-3.1-flash-lite` → `gemini-2.5-flash-lite` → `gemini-flash-latest` with bounded `tenacity` retries on `429`/`5xx` and explicit `25s` read timeouts.
+- **Deterministic Offline Fallback ([simulated_gateway.py](app/adapters/simulated_gateway.py)):** When `GEMINI_API_KEY` is unset, `SimulatedLlmGateway` runs the same 3-agent loop deterministically and displays a Demo Mode notice in the UI.
+- **Server-Side-Only Key Security:** `GEMINI_API_KEY` is read strictly on the backend (`Settings` in [config.py](app/api/config.py)), sent only via server-to-server `x-goog-api-key` headers, excluded from git/Docker (`.gitignore`, `.dockerignore`), and never exposed to the browser (`/health` returns only `"gemini"` or `"demo"`).
+
+---
+
 ## Architecture & Tech Stack
 
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, `httpx`, `tenacity`, `structlog` following **Clean Architecture** (`app/domain` -> `app/application` -> `app/adapters` & `app/api`, enforced by `import-linter`).
