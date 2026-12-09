@@ -1,0 +1,31 @@
+# Local environment & secrets (never commit)
+.env
+.env.local
+
+# Local planning notes (keep repo focused on event build)
+promptwars_master_playbook.md
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend build (built during deploy)
+frontend/node_modules/
+frontend/dist/
+app/static/
+*.tsbuildinfo
+
+# OS / IDE
+.DS_Store
+Thumbs.db

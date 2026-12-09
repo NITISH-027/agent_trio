@@ -1,0 +1,97 @@
+[project]
+name = "agent-trio-event-planner"
+version = "0.1.0"
+description = "The Agent Trio (Mastermind, Workhorse, Devil's Advocate) AI Event Planner"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "structlog>=24.4.0",
+    "tenacity>=9.0.0",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "deptry>=0.23.0",
+    "hypothesis>=6.122.0",
+    "import-linter>=2.1",
+    "mypy>=1.14.0",
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "pytest-randomly>=3.16.0",
+    "radon>=6.0.1",
+    "ruff>=0.9.0",
+    "schemathesis>=3.39.0",
+    "vulture>=2.14",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "UP", "SIM", "I", "S", "C901", "N", "D", "BLE", "TRY"]
+ignore = ["D100", "D104", "D203", "D213", "TRY003"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "D"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --cov=app --cov-branch --cov-report=term-missing:skip-covered"
+testpaths = ["tests"]
+markers = ["slow: property or contract tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+omit = ["app/main.py"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: api > application > domain"
+type = "layers"
+layers = ["app.api", "app.application", "app.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Domain is framework-free"
+type = "forbidden"
+source_modules = ["app.domain"]
+forbidden_modules = ["fastapi", "pydantic", "httpx", "app.adapters", "app.api"]
+broken_contract_guidance = """
+Domain must remain framework-free (stdlib + dataclasses only).
+Move framework/HTTP/LLM details to app.api or app.adapters."""
+
+[[tool.importlinter.contracts]]
+name = "Adapters and API are independent"
+type = "independence"
+modules = ["app.adapters", "app.api"]
+
+[tool.deptry.per_rule_ignores]
+DEP002 = ["uvicorn"]
