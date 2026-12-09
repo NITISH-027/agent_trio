@@ -82,7 +82,7 @@ uv run deptry .
 uv run radon cc app -s -n C
 uv run vulture app --min-confidence 100
 uv run pytest -q   # includes unit, integration, Hypothesis & Schemathesis contract tests
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 ---
