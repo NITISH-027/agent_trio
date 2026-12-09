@@ -137,3 +137,31 @@ def test_should_reject_agent_name_as_schedule_owner_and_verify_budget_sum() -> N
         BudgetItem("Food", 20000.0, "Catering"),
     )
     assert is_budget_verified(brief, exact_budget)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("event_date", "2020-01-01"),
+        ("guest_count", 2_000_000),
+        ("total_budget", 200_000_000.0),
+    ],
+)
+def test_should_reject_past_date_and_extreme_bounds(field: str, value: object) -> None:
+    brief = _sample_brief()
+    invalid = replace(brief, **{field: value})  # type: ignore[arg-type]
+    with pytest.raises(ValidationFailedError):
+        validate_event_brief(invalid)
+
+
+def test_should_allow_adjacent_schedule_slots_without_clash() -> None:
+    brief = _sample_brief()
+    artifact = WorkArtifact(
+        schedule=(
+            ScheduleItem("09:00", "10:00", "Setup", "Ops Lead"),
+            ScheduleItem("10:00", "12:00", "Main Session", "Event Lead"),
+        ),
+        budget=(BudgetItem("All", 50000.0, "Full allocation"),),
+        checklist=(ChecklistItem("Confirm AV", "2 days before", "high"),),
+    )
+    assert validate_work_artifact(brief, artifact) == []

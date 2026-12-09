@@ -108,3 +108,48 @@ def test_upstream_failure_returns_503_problem_json(client: TestClient) -> None:
     assert response.status_code == 503
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["title"] == "UpstreamUnavailableError"
+
+
+class TimeoutOrchestrator(EventTrioOrchestrator):
+    """Test double that forces a PlanningTimeoutError."""
+
+    async def execute(self, brief: EventBrief, on_trace=None) -> EventPlan:  # type: ignore[override]
+        del brief, on_trace
+        from app.domain.errors import PlanningTimeoutError
+
+        raise PlanningTimeoutError("Simulated Gemini timeout")
+
+
+def test_timeout_returns_504_and_sse_error_event(client: TestClient) -> None:
+    app.dependency_overrides[get_orchestrator] = lambda: TimeoutOrchestrator(
+        SimulatedLlmGateway()
+    )
+    payload = {
+        "event_type": "Workshop",
+        "event_date": "2026-12-28",
+        "total_budget": 10000,
+        "guest_count": 20,
+    }
+    resp = client.post("/api/plan", json=payload)
+    assert resp.status_code == 504
+    assert resp.headers["content-type"].startswith("application/problem+json")
+    assert resp.json()["title"] == "PlanningTimeoutError"
+
+    stream_resp = client.post("/api/plan/stream", json=payload)
+    assert stream_resp.status_code == 200
+    assert "event: error" in stream_resp.text
+    assert "504" in stream_resp.text
+
+
+def test_past_date_and_huge_guest_count_return_422(client: TestClient) -> None:
+    resp = client.post(
+        "/api/plan",
+        json={
+            "event_type": "Tech Fest",
+            "event_date": "2020-01-01",
+            "total_budget": 10000,
+            "guest_count": 2_000_000,
+        },
+    )
+    assert resp.status_code == 422
+    assert resp.headers["content-type"].startswith("application/problem+json")

@@ -146,3 +146,36 @@ def test_gemini_gateway_maps_400_to_upstream_unavailable() -> None:
                 )
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "payload_text",
+    [
+        "not json at all",
+        "[1, 2, 3]",
+        (
+            '{"schedule": [], "budget": '
+            '[{"category": "Hall", "allocated_amount": "bad"}], "checklist": []}'
+        ),
+        (
+            '{"schedule": [], "budget": '
+            '[{"category": "Hall", "allocated_amount": "nan"}], "checklist": []}'
+        ),
+    ],
+)
+def test_gemini_gateway_rejects_malformed_or_non_finite_json(payload_text: str) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        del request
+        body = {"candidates": [{"content": {"parts": [{"text": payload_text}]}}]}
+        return httpx.Response(200, json=body)
+
+    async def run() -> None:
+        async with _mock_client(handler) as client:
+            gw = GeminiLlmGateway("fake-key", client=client)
+            with pytest.raises(UpstreamUnavailableError):
+                await gw.run_workhorse_draft(
+                    _brief(),
+                    TaskAssignment("Plan", (AssignedStep("S1", "Obj", "Const"),)),
+                )
+
+    asyncio.run(run())
