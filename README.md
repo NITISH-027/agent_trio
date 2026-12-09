@@ -2,8 +2,7 @@
 
 A multi-agent AI event planner where **Mastermind**, **Workhorse**, and **Devil's Advocate** collaborate to turn a short event brief into a checked schedule, exact budget split, and interactive checklist.
 
-**Live Demo:** `https://agent-trio-event-planner.onrender.com`
-**LinkedIn Post:** `https://lnkd.in/p/djcHFJrT`
+[Live Demo](https://agent-trio-event-planner.onrender.com/) | [LinkedIn Post](https://lnkd.in/p/djcHFJrT)
 
 ---
 
@@ -120,7 +119,7 @@ uv sync
 cd frontend; npm install; npm run build; cd ..
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
-Open `http://127.0.0.1:8000` in your browser.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
 
 ---
 
