@@ -21,7 +21,7 @@ export function ChecklistCard({
     <div className="trio-card rounded-2xl p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-zinc-900">Event checklist</h2>
-        <span className="text-xs font-medium text-zinc-500">
+        <span className="text-xs font-medium text-zinc-600">
           {completedCount} of {items.length} completed
         </span>
       </div>
@@ -42,14 +42,17 @@ export function ChecklistCard({
             <button
               key={`${item.task}-${idx}`}
               type="button"
+              role="checkbox"
+              aria-checked={isChecked}
               onClick={() => onToggle(idx)}
               className="flex w-full items-start gap-3 py-2.5 text-left transition hover:opacity-85"
             >
               <span
+                aria-hidden="true"
                 className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
                   isChecked
                     ? "border-emerald-600 bg-emerald-600 text-white"
-                    : "border-zinc-300 bg-white"
+                    : "border-zinc-400 bg-white"
                 }`}
               >
                 {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
@@ -57,7 +60,7 @@ export function ChecklistCard({
               <div className="min-w-0 flex-1">
                 <div
                   className={`text-xs font-medium ${
-                    isChecked ? "text-zinc-400 line-through" : "text-zinc-800"
+                    isChecked ? "text-zinc-500 line-through" : "text-zinc-800"
                   }`}
                 >
                   {item.task}

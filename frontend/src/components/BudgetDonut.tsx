@@ -63,7 +63,12 @@ export function BudgetDonut({
 
       <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row">
         <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
-          <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90">
+          <svg
+            viewBox="0 0 100 100"
+            role="img"
+            aria-label={`Budget split donut chart totaling ${formatMoney(totalAllocated, currency)}`}
+            className="h-28 w-28 -rotate-90"
+          >
             <circle
               cx="50"
               cy="50"
@@ -112,12 +117,12 @@ export function BudgetDonut({
       </div>
 
       {isBudgetVerified ? (
-        <div className="mt-4 flex items-center justify-center gap-1.5 rounded-full bg-emerald-50 py-1.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/70">
-          <CheckCircle2 className="h-3.5 w-3.5" />
+        <div className="mt-4 flex items-center justify-center gap-1.5 rounded-full bg-emerald-50 py-1.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200/70">
+          <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
           Budget verified
         </div>
       ) : (
-        <div className="mt-4 flex items-center justify-center rounded-full bg-amber-50 py-1.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200/70">
+        <div className="mt-4 flex items-center justify-center rounded-full bg-amber-50 py-1.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200/70">
           Allocated {formatMoney(totalAllocated, currency)} of{" "}
           {formatMoney(totalBudget, currency)}
         </div>

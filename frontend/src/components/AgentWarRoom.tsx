@@ -80,7 +80,11 @@ export function AgentWarRoom({
           </p>
         </div>
 
-        <div className="relative space-y-4">
+        <div
+          aria-live="polite"
+          aria-atomic="false"
+          className="relative space-y-4"
+        >
           {trace.map((event, idx) => (
             <TraceEventRow
               key={`${event.agent}-${event.round_number}-${idx}`}
@@ -91,7 +95,10 @@ export function AgentWarRoom({
           ))}
 
           {isLoading && (
-            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[180px_24px_1fr]">
+            <div
+              role="status"
+              className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[180px_24px_1fr]"
+            >
               <div />
               <div className="hidden justify-center sm:flex">
                 <Loader2 className="h-4 w-4 animate-spin text-zinc-400" />
@@ -104,7 +111,10 @@ export function AgentWarRoom({
           )}
 
           {error && (
-            <div className="trio-card rounded-2xl border-rose-200 bg-rose-50/90 p-4 text-sm text-rose-800">
+            <div
+              role="alert"
+              className="trio-card rounded-2xl border-rose-200 bg-rose-50/90 p-4 text-sm text-rose-900"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 font-medium">
                   <AlertCircle className="h-4 w-4 shrink-0" />

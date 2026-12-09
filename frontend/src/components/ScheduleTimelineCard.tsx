@@ -6,10 +6,10 @@ interface ScheduleTimelineCardProps {
 }
 
 const TIMELINE_ACCENTS = [
-  { dot: "bg-orange-300", pill: "bg-orange-50 text-orange-700" },
-  { dot: "bg-zinc-400", pill: "bg-zinc-100 text-zinc-700" },
-  { dot: "bg-violet-400", pill: "bg-violet-50 text-violet-700" },
-  { dot: "bg-emerald-400", pill: "bg-emerald-50 text-emerald-700" },
+  { dot: "bg-orange-400", pill: "bg-orange-50 text-orange-800" },
+  { dot: "bg-zinc-500", pill: "bg-zinc-100 text-zinc-800" },
+  { dot: "bg-violet-400", pill: "bg-violet-50 text-violet-800" },
+  { dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-800" },
 ] as const;
 
 export function ScheduleTimelineCard({ schedule }: ScheduleTimelineCardProps) {
@@ -41,7 +41,7 @@ export function ScheduleTimelineCard({ schedule }: ScheduleTimelineCardProps) {
               key={`${slot.start_time}-${idx}`}
               className="grid grid-cols-[52px_18px_1fr_auto] items-center gap-3 border-b border-zinc-100 py-3 last:border-b-0"
             >
-              <span className="font-mono text-xs font-medium text-zinc-500">
+              <span className="font-mono text-xs font-medium text-zinc-600">
                 {slot.start_time}
               </span>
               <div className="relative flex justify-center">
@@ -57,7 +57,7 @@ export function ScheduleTimelineCard({ schedule }: ScheduleTimelineCardProps) {
                   {slot.title}
                 </div>
                 {slot.notes && (
-                  <div className="truncate text-[11px] text-zinc-400">
+                  <div className="truncate text-[11px] text-zinc-600">
                     {slot.notes}
                   </div>
                 )}

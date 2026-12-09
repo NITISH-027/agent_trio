@@ -49,11 +49,11 @@ const AGENT_META = {
 } as const;
 
 const STATUS_STYLE: Record<string, { label: string; badge: string }> = {
-  completed: { label: "Planning complete", badge: "bg-violet-100 text-violet-700" },
-  draft_completed: { label: "Draft completed", badge: "bg-orange-100 text-orange-700" },
-  revised: { label: "Revised", badge: "bg-orange-100 text-orange-700" },
-  changes_requested: { label: "Changes requested", badge: "bg-rose-100 text-rose-700" },
-  approved: { label: "Approved", badge: "bg-emerald-100 text-emerald-700" },
+  completed: { label: "Planning complete", badge: "bg-violet-100 text-violet-800" },
+  draft_completed: { label: "Draft completed", badge: "bg-orange-100 text-orange-800" },
+  revised: { label: "Revised", badge: "bg-orange-100 text-orange-800" },
+  changes_requested: { label: "Changes requested", badge: "bg-rose-100 text-rose-800" },
+  approved: { label: "Approved", badge: "bg-emerald-100 text-emerald-800" },
 };
 
 function resolveBadge(event: AgentTraceEvent): { label: string; badge: string } {
@@ -102,7 +102,7 @@ export function TraceEventRow({
         </div>
         <div>
           <div className="text-sm font-semibold text-zinc-900">{meta.name}</div>
-          <div className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
+          <div className="text-[10px] font-semibold tracking-wider text-zinc-600 uppercase">
             {event.agent === "mastermind"
               ? `Planning · ${meta.role}`
               : `Round ${event.round_number} · ${meta.role}`}
@@ -122,10 +122,10 @@ export function TraceEventRow({
       <div className="trio-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-sm font-semibold text-zinc-900">
               {eventHeadline(event)}
-            </h3>
-            <p className="mt-0.5 text-xs text-zinc-500">{event.summary}</p>
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-600">{event.summary}</p>
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge.badge}`}>
             {badge.label}

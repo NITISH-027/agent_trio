@@ -116,8 +116,8 @@ export function PlanResults({
             <span className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700">
               Event Plan
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />
               Completed
             </span>
           </>
@@ -133,8 +133,8 @@ export function PlanResults({
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
                 plan.final_critique.is_approved
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-amber-100 text-amber-700"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-amber-100 text-amber-900"
               }`}
             >
               <Check className="h-3.5 w-3.5" />
@@ -149,7 +149,11 @@ export function PlanResults({
           </p>
         </div>
 
-        <div className="mb-5 inline-flex rounded-xl bg-zinc-200/70 p-1">
+        <div
+          role="tablist"
+          aria-label="Event plan sections"
+          className="mb-5 inline-flex rounded-xl bg-zinc-200/70 p-1"
+        >
           {(
             [
               { key: "schedule", label: "Schedule" },
@@ -159,12 +163,16 @@ export function PlanResults({
           ).map(({ key, label }) => (
             <button
               key={key}
+              id={`tab-${key}`}
+              role="tab"
+              aria-selected={activeTab === key}
+              aria-controls={`panel-${key}`}
               type="button"
               onClick={() => setActiveTab(key)}
               className={`rounded-lg px-5 py-1.5 text-xs font-medium transition ${
                 activeTab === key
                   ? "bg-white text-zinc-900 shadow-xs"
-                  : "text-zinc-600 hover:text-zinc-900"
+                  : "text-zinc-700 hover:text-zinc-900"
               }`}
             >
               {label}
@@ -180,7 +188,12 @@ export function PlanResults({
         )}
 
         {activeTab === "schedule" && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div
+            id="panel-schedule"
+            role="tabpanel"
+            aria-labelledby="tab-schedule"
+            className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+          >
             <div className="lg:col-span-7">
               <ScheduleTimelineCard schedule={plan.artifact.schedule} />
             </div>
@@ -201,7 +214,12 @@ export function PlanResults({
         )}
 
         {activeTab === "budget" && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div
+            id="panel-budget"
+            role="tabpanel"
+            aria-labelledby="tab-budget"
+            className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+          >
             <div className="lg:col-span-5">
               <BudgetDonut
                 items={plan.artifact.budget}
@@ -223,12 +241,14 @@ export function PlanResults({
         )}
 
         {activeTab === "checklist" && (
-          <ChecklistCard
-            items={plan.artifact.checklist}
-            checkedTasks={checkedTasks}
-            onToggle={toggleTask}
-            detailed
-          />
+          <div id="panel-checklist" role="tabpanel" aria-labelledby="tab-checklist">
+            <ChecklistCard
+              items={plan.artifact.checklist}
+              checkedTasks={checkedTasks}
+              onToggle={toggleTask}
+              detailed
+            />
+          </div>
         )}
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
