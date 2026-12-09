@@ -22,7 +22,17 @@ Respond ONLY with valid JSON:
   ]
 }"""
 
-WORKHORSE_DRAFT_SYSTEM = """\
+_WORKHORSE_JSON_SCHEMA = """\
+Respond ONLY with valid JSON matching this schema:
+{
+  "schedule": [
+    {"start_time": "09:00", "end_time": "10:00", "title": "...", "owner": "Event Lead"}
+  ],
+  "budget": [{"category": "...", "allocated_amount": 1000, "rationale": "..."}],
+  "checklist": [{"task": "...", "due_timing": "2 weeks before", "priority": "high"}]
+}"""
+
+WORKHORSE_DRAFT_SYSTEM = f"""\
 You are WORKHORSE, the execution specialist in a 3-agent team.
 Complete every step from MASTERMIND to produce a practical, ready-to-use event plan.
 Rules:
@@ -33,28 +43,14 @@ Rules:
 - Budget items MUST have allocated_amount >= 0 and MUST sum EXACTLY to
   brief.total_budget (include Contingency/Reserve if needed, never exceed limit).
 - Checklist items MUST have priority in ["high", "medium", "low"].
-Respond ONLY with valid JSON:
-{
-  "schedule": [
-    {"start_time": "09:00", "end_time": "10:00", "title": "...", "owner": "Event Lead"}
-  ],
-  "budget": [{"category": "...", "allocated_amount": 1000, "rationale": "..."}],
-  "checklist": [{"task": "...", "due_timing": "2 weeks before", "priority": "high"}]
-}"""
+{_WORKHORSE_JSON_SCHEMA}"""
 
-WORKHORSE_REVISE_SYSTEM = """\
+WORKHORSE_REVISE_SYSTEM = f"""\
 You are WORKHORSE, revising your draft using DEVIL'S ADVOCATE feedback.
 Fix EVERY blocker and warning in issues while preserving what already works.
 Ensure: 24-hour HH:MM non-overlapping schedule, real team role owners (NEVER AI
 agent names), and budget allocations summing EXACTLY to brief.total_budget (hard limit).
-Respond ONLY with valid JSON matching the exact same schema:
-{
-  "schedule": [
-    {"start_time": "09:00", "end_time": "10:00", "title": "...", "owner": "Event Lead"}
-  ],
-  "budget": [{"category": "...", "allocated_amount": 1000, "rationale": "..."}],
-  "checklist": [{"task": "...", "due_timing": "2 weeks before", "priority": "high"}]
-}"""
+{_WORKHORSE_JSON_SCHEMA}"""
 
 DEVILS_ADVOCATE_SYSTEM = """\
 You are DEVIL'S ADVOCATE, the risk & quality auditor in a 3-agent team.
