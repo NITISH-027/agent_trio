@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Check,
-  CheckCircle2,
   Copy,
   Download,
   FileCode2,
   Plus,
 } from "lucide-react";
 import type { EventPlanResponse } from "../types/planner";
-import { formatMoney, sumBudgetAllocated } from "../utils/currency";
+import { sumBudgetAllocated } from "../utils/currency";
 import { formatPlanAsMarkdown } from "../utils/exportMarkdown";
 import { WorkspaceHeader } from "./BrandMark";
+import { BudgetDetailsCard } from "./BudgetDetailsCard";
 import { BudgetDonut } from "./BudgetDonut";
 import { ChecklistCard } from "./ChecklistCard";
 import { PromptsDrawer } from "./PromptsDrawer";
@@ -37,8 +37,17 @@ export function PlanResults({
 }: PlanResultsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("schedule");
   const [checkedTasks, setCheckedTasks] = useState<Record<number, boolean>>({});
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
   const [showPrompts, setShowPrompts] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const totalAllocated = sumBudgetAllocated(plan.artifact.budget);
   const isBudgetVerified =
@@ -56,7 +65,11 @@ export function PlanResults({
     } catch {
       setCopyStatus("failed");
     }
-    setTimeout(() => setCopyStatus("idle"), COPY_FEEDBACK_MS);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(
+      () => setCopyStatus("idle"),
+      COPY_FEEDBACK_MS,
+    );
   };
 
   const handleDownloadJson = () => {
@@ -197,51 +210,14 @@ export function PlanResults({
                 isBudgetVerified={isBudgetVerified}
               />
             </div>
-            <div className="trio-card rounded-2xl p-5 sm:p-6 lg:col-span-7">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-semibold text-zinc-900">
-                    Detailed budget breakdown
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    {formatMoney(totalAllocated, plan.brief.currency)} of{" "}
-                    {formatMoney(plan.brief.total_budget, plan.brief.currency)}{" "}
-                    allocated
-                  </p>
-                </div>
-                {isBudgetVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Budget verified
-                  </span>
-                )}
-              </div>
-              <div className="divide-y divide-zinc-100">
-                {plan.artifact.budget.map((item) => {
-                  const pct = Math.round(
-                    (item.allocated_amount / plan.brief.total_budget) * 100,
-                  );
-                  return (
-                    <div key={item.category} className="py-3.5">
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className="font-semibold text-zinc-900">
-                          {item.category}
-                        </span>
-                        <span className="font-mono font-medium text-zinc-800">
-                          {formatMoney(
-                            item.allocated_amount,
-                            plan.brief.currency,
-                          )}{" "}
-                          ({pct}%)
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-zinc-500">
-                        {item.rationale}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="lg:col-span-7">
+              <BudgetDetailsCard
+                items={plan.artifact.budget}
+                totalAllocated={totalAllocated}
+                totalBudget={plan.brief.total_budget}
+                currency={plan.brief.currency}
+                isBudgetVerified={isBudgetVerified}
+              />
             </div>
           </div>
         )}

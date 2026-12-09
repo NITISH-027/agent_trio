@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AgentTraceEvent,
   EventBriefInput,
@@ -20,6 +20,10 @@ export function useEventPlannerStream() {
     plan: null,
   });
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
 
   const startPlanning = useCallback(async (brief: EventBriefInput) => {
     abortRef.current?.abort();
