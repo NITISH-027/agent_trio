@@ -73,14 +73,10 @@ class SimulatedLlmGateway:
                 summary="Deterministic checks found issues to fix.",
                 issues=deterministic_issues,
             )
-        return CritiqueReport(
-            is_approved=True,
-            summary=(
-                "Schedule has no clashes, budget fits within limit, "
-                "and checklist is ready."
-            ),
-            issues=(),
+        summary = (
+            "Schedule has no clashes, budget fits within limit, and checklist is ready."
         )
+        return CritiqueReport(is_approved=True, summary=summary, issues=())
 
 
 def _demo_schedule(event_type: str) -> tuple[ScheduleItem, ...]:

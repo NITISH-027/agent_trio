@@ -129,21 +129,31 @@ def _validate_budget_total(
         return None
     total_spent = sum(item.allocated_amount for item in budget)
     if total_spent > brief.total_budget + MAX_BUDGET_TOLERANCE:
-        overrun = round(total_spent - brief.total_budget, 2)
-        return CritiqueIssue(
-            severity="blocker",
-            category="budget_overrun",
-            description=(
-                f"Allocated total {total_spent:.2f} {brief.currency} exceeds "
-                f"budget {brief.total_budget:.2f} by {overrun:.2f}."
-            ),
-            fix_instruction=(
-                f"Reduce allocations by at least {overrun:.2f} {brief.currency} "
-                "so total equals total_budget."
-            ),
-        )
+        return _budget_overrun_issue(brief, total_spent)
     if abs(total_spent - brief.total_budget) <= MAX_BUDGET_TOLERANCE:
         return None
+    return _budget_mismatch_issue(brief, total_spent)
+
+
+def _budget_overrun_issue(brief: EventBrief, total_spent: float) -> CritiqueIssue:
+    """Build blocker issue when allocated budget exceeds brief.total_budget."""
+    overrun = round(total_spent - brief.total_budget, 2)
+    return CritiqueIssue(
+        severity="blocker",
+        category="budget_overrun",
+        description=(
+            f"Allocated total {total_spent:.2f} {brief.currency} exceeds "
+            f"budget {brief.total_budget:.2f} by {overrun:.2f}."
+        ),
+        fix_instruction=(
+            f"Reduce allocations by at least {overrun:.2f} {brief.currency} "
+            "so total equals total_budget."
+        ),
+    )
+
+
+def _budget_mismatch_issue(brief: EventBrief, total_spent: float) -> CritiqueIssue:
+    """Build blocker issue when allocated budget does not match total_budget."""
     diff = round(brief.total_budget - total_spent, 2)
     return CritiqueIssue(
         severity="blocker",
@@ -162,27 +172,38 @@ def _validate_budget_total(
 def validate_schedule(schedule: tuple[ScheduleItem, ...]) -> list[CritiqueIssue]:
     """Check schedule items for owners, valid times, inverted ranges, and overlaps."""
     if not schedule:
-        return [
-            CritiqueIssue(
-                severity="blocker",
-                category="schedule_missing",
-                description="Event schedule is empty.",
-                fix_instruction="Add a chronological HH:MM schedule for the event.",
-            )
-        ]
+        return [_missing_schedule_issue()]
     parsed_slots: list[tuple[int, int, ScheduleItem]] = []
     issues: list[CritiqueIssue] = []
     for item in schedule:
-        owner_issue = _validate_schedule_owner(item)
-        if owner_issue is not None:
-            issues.append(owner_issue)
-        slot, time_issue = _parse_schedule_slot(item)
-        if time_issue is not None:
-            issues.append(time_issue)
-        elif slot is not None:
-            parsed_slots.append(slot)
+        issues.extend(_collect_schedule_item_issues(item, parsed_slots))
     issues.extend(_find_overlaps(parsed_slots))
     return issues
+
+
+def _missing_schedule_issue() -> CritiqueIssue:
+    """Return blocker issue for an empty schedule."""
+    return CritiqueIssue(
+        severity="blocker",
+        category="schedule_missing",
+        description="Event schedule is empty.",
+        fix_instruction="Add a chronological HH:MM schedule for the event.",
+    )
+
+
+def _collect_schedule_item_issues(
+    item: ScheduleItem, parsed_slots: list[tuple[int, int, ScheduleItem]]
+) -> list[CritiqueIssue]:
+    """Collect owner and time validation issues for one ScheduleItem."""
+    item_issues: list[CritiqueIssue] = []
+    if (owner_issue := _validate_schedule_owner(item)) is not None:
+        item_issues.append(owner_issue)
+    slot, time_issue = _parse_schedule_slot(item)
+    if time_issue is not None:
+        item_issues.append(time_issue)
+    elif slot is not None:
+        parsed_slots.append(slot)
+    return item_issues
 
 
 def _validate_schedule_owner(item: ScheduleItem) -> CritiqueIssue | None:
@@ -211,26 +232,32 @@ def _parse_schedule_slot(
     start_min = parse_clock_minutes(item.start_time)
     end_min = parse_clock_minutes(item.end_time)
     if start_min is None or end_min is None:
-        return None, CritiqueIssue(
-            severity="blocker",
-            category="invalid_time_format",
-            description=(
-                f"'{item.title}' has invalid HH:MM time "
-                f"({item.start_time}-{item.end_time})."
-            ),
-            fix_instruction="Use 24-hour HH:MM for start_time and end_time.",
-        )
+        return None, _invalid_time_issue(item)
     if start_min >= end_min:
-        return None, CritiqueIssue(
-            severity="blocker",
-            category="inverted_time_range",
-            description=(
-                f"'{item.title}' ends at {item.end_time} "
-                f"before/at start {item.start_time}."
-            ),
-            fix_instruction=f"Adjust '{item.title}' so start_time < end_time.",
-        )
+        return None, _inverted_time_issue(item)
     return (start_min, end_min, item), None
+
+
+def _invalid_time_issue(item: ScheduleItem) -> CritiqueIssue:
+    """Build blocker issue for non-HH:MM start/end time."""
+    desc = f"'{item.title}' has invalid HH:MM ({item.start_time}-{item.end_time})."
+    return CritiqueIssue(
+        severity="blocker",
+        category="invalid_time_format",
+        description=desc,
+        fix_instruction="Use 24-hour HH:MM for start_time and end_time.",
+    )
+
+
+def _inverted_time_issue(item: ScheduleItem) -> CritiqueIssue:
+    """Build blocker issue when end_time is at or before start_time."""
+    desc = f"'{item.title}' ends at {item.end_time} before/at {item.start_time}."
+    return CritiqueIssue(
+        severity="blocker",
+        category="inverted_time_range",
+        description=desc,
+        fix_instruction=f"Adjust '{item.title}' so start_time < end_time.",
+    )
 
 
 def _find_overlaps(

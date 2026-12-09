@@ -32,16 +32,11 @@ class EventTrioOrchestrator:
         trace_log: list[AgentTraceEvent] = []
         assignment = await self._run_mastermind_phase(brief, trace_log, on_trace)
         draft = await self._run_draft_phase(brief, assignment, trace_log, on_trace)
-        artifact, final_critique, rounds = await self._run_review_loop(
+        artifact, critique, rounds = await self._run_review_loop(
             brief, draft, trace_log, on_trace
         )
         return EventPlan(
-            brief=brief,
-            assignment=assignment,
-            artifact=artifact,
-            final_critique=final_critique,
-            revision_rounds=rounds,
-            trace=tuple(trace_log),
+            brief, assignment, artifact, critique, rounds, tuple(trace_log)
         )
 
     async def _run_mastermind_phase(
@@ -87,9 +82,11 @@ class EventTrioOrchestrator:
         on_trace: TraceCallback | None,
     ) -> tuple[WorkArtifact, CritiqueReport, int]:
         """Iterate Devil's Advocate audit and Workhorse revision up to cap."""
-        current = artifact
-        final_critique = CritiqueReport(is_approved=True, summary="Approved.")
-        rounds_used = 0
+        current, final_critique, rounds_used = (
+            artifact,
+            CritiqueReport(is_approved=True, summary="Approved."),
+            0,
+        )
         for round_num in range(1, MAX_REVISION_ROUNDS + 1):
             rounds_used = round_num
             final_critique = await self._audit_and_emit(

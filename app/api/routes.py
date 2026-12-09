@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from dataclasses import asdict
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
@@ -100,6 +101,14 @@ async def _run_stream_pipeline(
         await queue.put(f"event: complete\ndata: {final_json}\n\n")
     except AppError as exc:
         err = {"status": exc.status, "title": type(exc).__name__, "detail": exc.message}
+        await queue.put(f"event: error\ndata: {json.dumps(err)}\n\n")
+    except Exception as exc:  # noqa: BLE001 - top-level SSE boundary maps fatal errors to client event
+        structlog.get_logger("http.sse").exception("sse_unhandled_error", exc_info=exc)
+        err = {
+            "status": 500,
+            "title": "InternalServerError",
+            "detail": "An unexpected internal error occurred.",
+        }
         await queue.put(f"event: error\ndata: {json.dumps(err)}\n\n")
     finally:
         await queue.put(None)

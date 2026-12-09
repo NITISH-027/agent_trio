@@ -31,9 +31,8 @@ def _problem_response(
         "detail": detail,
         "instance": request.url.path,
         "request_id": _request_id(request),
+        **(extra or {}),
     }
-    if extra:
-        payload.update(extra)
     return JSONResponse(
         status_code=status, media_type=PROBLEM_MEDIA_TYPE, content=payload
     )
