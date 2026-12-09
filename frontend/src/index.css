@@ -1,1 +1,48 @@
 @import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #18181b;
+    min-height: 100vh;
+  }
+}
+
+.bg-pastel-canvas {
+  background-color: #fbfbfe;
+  background-image:
+    radial-gradient(at 8% 12%, rgba(221, 214, 254, 0.72) 0px, transparent 48%),
+    radial-gradient(at 92% 14%, rgba(254, 215, 226, 0.68) 0px, transparent 45%),
+    radial-gradient(at 85% 88%, rgba(254, 226, 200, 0.7) 0px, transparent 50%),
+    radial-gradient(at 15% 88%, rgba(233, 213, 255, 0.45) 0px, transparent 45%);
+  background-attachment: fixed;
+}
+
+@layer components {
+  .trio-card {
+    background-color: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(228, 228, 231, 0.85);
+    box-shadow: 0 10px 35px -10px rgba(24, 24, 27, 0.06), 0 2px 10px -2px rgba(24, 24, 27, 0.03);
+  }
+
+  .trio-input {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid #e4e4e7;
+    background-color: #ffffff;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    color: #18181b;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .trio-input::placeholder {
+    color: #a1a1aa;
+  }
+
+  .trio-input:focus {
+    outline: none;
+    border-color: #71717a;
+    box-shadow: 0 0 0 3px rgba(161, 161, 170, 0.15);
+  }
+}

@@ -67,7 +67,12 @@ export function useEventPlannerStream() {
     }
   }, []);
 
-  return { ...state, startPlanning };
+  const reset = useCallback(() => {
+    abortRef.current?.abort();
+    setState({ isLoading: false, error: null, trace: [], plan: null });
+  }, []);
+
+  return { ...state, startPlanning, reset };
 }
 
 function handleSseBlock(

@@ -1,182 +1,215 @@
-import { useState } from "react";
-import { Calendar, DollarSign, Sparkles, Users } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { AlertCircle, ArrowRight, Calendar, Loader2, RotateCcw } from "lucide-react";
 import type { EventBriefInput } from "../types/planner";
+import { currencySymbol } from "../utils/currency";
+import { BrandLogo } from "./BrandMark";
 
 interface EventFormProps {
   isLoading: boolean;
+  error: string | null;
   onSubmit: (brief: EventBriefInput) => void;
+  onRetry: () => void;
 }
 
-const PRESETS: Array<{ label: string; values: EventBriefInput }> = [
-  {
-    label: "College Tech Fest",
-    values: {
-      event_type: "College Tech Fest",
-      event_date: "2026-12-20",
-      total_budget: 50000,
-      guest_count: 200,
-      currency: "INR",
-      notes: "Coding hackathon, keynote speaker, lunch & swag kits",
-    },
-  },
-  {
-    label: "AI Workshop",
-    values: {
-      event_type: "Hands-on AI Workshop",
-      event_date: "2026-12-22",
-      total_budget: 18000,
-      guest_count: 45,
-      currency: "INR",
-      notes: "3-hour lab, projector, high-speed Wi-Fi, coffee break",
-    },
-  },
-  {
-    label: "Birthday Party",
-    values: {
-      event_type: "21st Birthday Party",
-      event_date: "2026-12-28",
-      total_budget: 15000,
-      guest_count: 30,
-      currency: "INR",
-      notes: "Rooftop dinner, cake, playlist, photo booth",
-    },
-  },
-];
+const EVENT_PRESETS = ["College Fest", "Workshop", "Birthday"] as const;
 
-export function EventForm({ isLoading, onSubmit }: EventFormProps) {
-  const [form, setForm] = useState<EventBriefInput>(PRESETS[0].values);
+export function EventForm({
+  isLoading,
+  error,
+  onSubmit,
+  onRetry,
+}: EventFormProps) {
+  const [selectedPreset, setSelectedPreset] = useState<string>("College Fest");
+  const [customEvent, setCustomEvent] = useState("");
+  const [eventDate, setEventDate] = useState("2026-12-20");
+  const [totalBudget, setTotalBudget] = useState("50000");
+  const [guestCount, setGuestCount] = useState("250");
+  const [currency, setCurrency] = useState("INR");
+  const [notes, setNotes] = useState("");
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const isCustom = selectedPreset === "Custom";
+  const resolvedEventType = isCustom
+    ? customEvent.trim() || "Custom Event"
+    : selectedPreset;
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSubmit(form);
+    onSubmit({
+      event_type: resolvedEventType,
+      event_date: eventDate,
+      total_budget: Number(totalBudget),
+      guest_count: Number(guestCount),
+      currency,
+      notes,
+    });
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl"
-    >
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-white">Event Brief</h2>
-        <span className="text-xs text-slate-400">Quick presets</span>
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10 sm:px-6">
+      <div className="mb-8 flex flex-col items-center text-center">
+        <BrandLogo size="md" />
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-[2.5rem] sm:leading-tight">
+          Plan events with a team of AI agents
+        </h1>
+        <p className="mt-2.5 text-sm text-zinc-500 sm:text-base">
+          Mastermind plans. Workhorse builds. Devil&apos;s Advocate checks.
+        </p>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {PRESETS.map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            onClick={() => setForm(preset.values)}
-            className="rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-amber-400/60 hover:text-amber-300"
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-3.5">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-300">
-            Event Type
-          </label>
-          <input
-            type="text"
-            required
-            minLength={2}
-            value={form.event_type}
-            onChange={(e) => setForm({ ...form, event_type: e.target.value })}
-            placeholder="e.g., College Fest, Workshop, Birthday"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-300">
-              <Calendar className="h-3.5 w-3.5 text-amber-400" /> Date
-            </label>
-            <input
-              type="date"
-              required
-              value={form.event_date}
-              onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-300">
-              <Users className="h-3.5 w-3.5 text-amber-400" /> Guests
-            </label>
-            <input
-              type="number"
-              required
-              min={1}
-              max={1000000}
-              value={form.guest_count}
-              onChange={(e) =>
-                setForm({ ...form, guest_count: Number(e.target.value) })
-              }
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
-            <label className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-300">
-              <DollarSign className="h-3.5 w-3.5 text-amber-400" /> Total Budget
-            </label>
-            <input
-              type="number"
-              required
-              min={1}
-              step="any"
-              value={form.total_budget}
-              onChange={(e) =>
-                setForm({ ...form, total_budget: Number(e.target.value) })
-              }
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              Currency
-            </label>
-            <select
-              value={form.currency}
-              onChange={(e) => setForm({ ...form, currency: e.target.value })}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-            >
-              <option value="INR">INR (₹)</option>
-              <option value="USD">USD ($)</option>
-              <option value="EUR">EUR (€)</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-300">
-            Constraints / Notes
-          </label>
-          <textarea
-            rows={2}
-            value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            placeholder="Optional venue, theme, or dietary notes..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-          />
-        </div>
-      </div>
-
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+      <form
+        onSubmit={handleSubmit}
+        className="trio-card w-full max-w-[560px] rounded-3xl p-6 sm:p-8"
       >
-        <Sparkles className="h-4 w-4" />
-        {isLoading ? "Agents Collaborating..." : "Launch Agent Trio"}
-      </button>
-    </form>
+        <div>
+          <span className="block text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+            What are we planning?
+          </span>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {[...EVENT_PRESETS, "Custom"].map((preset) => {
+              const active = selectedPreset === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setSelectedPreset(preset)}
+                  className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-zinc-900 text-white shadow-xs"
+                      : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
+                  }`}
+                >
+                  {preset}
+                </button>
+              );
+            })}
+          </div>
+          {isCustom && (
+            <input
+              type="text"
+              value={customEvent}
+              onChange={(e) => setCustomEvent(e.target.value)}
+              placeholder="e.g. Product Launch, Annual Meetup"
+              required
+              className="trio-input mt-2.5"
+            />
+          )}
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+              Date
+            </span>
+            <div className="relative flex items-center">
+              <Calendar className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-zinc-400" />
+              <input
+                type="date"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                required
+                className="trio-input pl-9"
+              />
+            </div>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+              Guests
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={100000}
+              value={guestCount}
+              onChange={(e) => setGuestCount(e.target.value)}
+              placeholder="e.g. 250 guests"
+              required
+              className="trio-input"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+              <span>Budget</span>
+              <select
+                aria-label="Currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="rounded bg-transparent text-[11px] font-semibold text-zinc-600 focus:outline-none"
+              >
+                <option value="INR">INR</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </span>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute left-3 text-xs font-medium text-zinc-400">
+                {currencySymbol(currency)}
+              </span>
+              <input
+                type="number"
+                min={1}
+                step="any"
+                value={totalBudget}
+                onChange={(e) => setTotalBudget(e.target.value)}
+                placeholder="e.g. 50,000"
+                required
+                className="trio-input pl-7"
+              />
+            </div>
+          </label>
+        </div>
+
+        <label className="mt-5 block">
+          <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+            Anything else we should know?
+          </span>
+          <textarea
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Tell your agents about the theme, venue, preferences, or special requirements..."
+            className="trio-input resize-none"
+          />
+        </label>
+
+        {error && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+            <span className="inline-flex items-center gap-1.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {error}
+            </span>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 font-medium text-rose-700 shadow-xs ring-1 ring-rose-200 hover:bg-rose-100"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="mt-6 flex justify-center">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-8 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Launching...
+              </>
+            ) : (
+              <>
+                Launch the trio
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

@@ -1,37 +1,73 @@
 import { useState } from "react";
 import {
+  Activity,
+  Calendar,
+  Check,
   CheckCircle2,
-  CheckSquare,
-  Clock,
   Copy,
   Download,
   FileCode2,
-  Wallet,
+  Plus,
 } from "lucide-react";
 import type { EventPlanResponse } from "../types/planner";
+import { formatMoney } from "../utils/currency";
 import { formatPlanAsMarkdown } from "../utils/exportMarkdown";
+import { WorkspaceHeader } from "./BrandMark";
+import { BudgetDonut } from "./BudgetDonut";
+import { ChecklistCard } from "./ChecklistCard";
 
 interface PlanResultsProps {
-  plan: EventPlanResponse | null;
+  plan: EventPlanResponse;
   prompts: Record<string, string>;
+  onHome: () => void;
+  onViewTrace: () => void;
 }
 
-type TabKey = "schedule" | "budget" | "checklist" | "prompts";
+type TabKey = "schedule" | "budget" | "checklist";
 
-export function PlanResults({ plan, prompts }: PlanResultsProps) {
+const ROLE_STYLES = [
+  { dot: "bg-orange-300", pill: "bg-orange-50 text-orange-700" },
+  { dot: "bg-zinc-400", pill: "bg-zinc-100 text-zinc-700" },
+  { dot: "bg-violet-400", pill: "bg-violet-50 text-violet-700" },
+  { dot: "bg-emerald-400", pill: "bg-emerald-50 text-emerald-700" },
+] as const;
+
+export function PlanResults({
+  plan,
+  prompts,
+  onHome,
+  onViewTrace,
+}: PlanResultsProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("schedule");
   const [checkedTasks, setCheckedTasks] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const [showPrompts, setShowPrompts] = useState(false);
+
+  const schedule = plan.artifact.schedule;
+  const timeSpan =
+    schedule.length > 0
+      ? `${schedule[0].start_time} – ${schedule[schedule.length - 1].end_time}`
+      : "Full day";
+
+  const totalAllocated = plan.artifact.budget.reduce(
+    (sum, item) => sum + item.allocated_amount,
+    0,
+  );
+  const isBudgetVerified =
+    plan.artifact.budget.length > 0 &&
+    Math.abs(totalAllocated - plan.brief.total_budget) <= 0.01;
+
+  const toggleTask = (idx: number) => {
+    setCheckedTasks((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
 
   const handleCopyMarkdown = async () => {
-    if (!plan) return;
     await navigator.clipboard.writeText(formatPlanAsMarkdown(plan));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleDownloadJson = () => {
-    if (!plan) return;
     const blob = new Blob([JSON.stringify(plan, null, 2)], {
       type: "application/json",
     });
@@ -43,201 +79,290 @@ export function PlanResults({ plan, prompts }: PlanResultsProps) {
     URL.revokeObjectURL(url);
   };
 
-  const toggleTask = (idx: number) => {
-    setCheckedTasks((prev) => ({ ...prev, [idx]: !prev[idx] }));
-  };
-
-  const totalAllocated = plan
-    ? plan.artifact.budget.reduce((sum, item) => sum + item.allocated_amount, 0)
-    : 0;
-  const isBudgetVerified = Boolean(
-    plan &&
-      plan.artifact.budget.length > 0 &&
-      Math.abs(totalAllocated - plan.brief.total_budget) <= 0.01,
-  );
-
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+    <div className="min-h-screen pb-14">
+      <WorkspaceHeader
+        onHome={onHome}
+        rightSlot={
+          <>
+            <button
+              type="button"
+              onClick={onViewTrace}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              <Activity className="h-3.5 w-3.5 text-zinc-500" />
+              Agent Trace
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPrompts((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              <FileCode2 className="h-3.5 w-3.5 text-zinc-500" />
+              Prompts
+            </button>
+            <span className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700">
+              Event Plan
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Completed
+            </span>
+          </>
+        }
+      />
+
+      <main className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+        <div className="mb-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
+              Your plan is ready
+            </h1>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
+                plan.final_critique.is_approved
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-amber-100 text-amber-700"
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              {plan.final_critique.is_approved
+                ? "Checked and approved"
+                : `Reviewed (${plan.revision_rounds} rounds)`}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-zinc-500">
+            Your event plan has been reviewed, refined, and approved by all
+            three agents.
+          </p>
+        </div>
+
+        <div className="mb-5 inline-flex rounded-xl bg-zinc-200/70 p-1">
           {(
             [
-              { key: "schedule", label: "Schedule", icon: Clock },
-              { key: "budget", label: "Budget Split", icon: Wallet },
-              { key: "checklist", label: "Checklist", icon: CheckSquare },
-              { key: "prompts", label: "Agent Prompts", icon: FileCode2 },
+              { key: "schedule", label: "Schedule" },
+              { key: "budget", label: "Budget" },
+              { key: "checklist", label: "Checklist" },
             ] as const
-          ).map(({ key, label, icon: Icon }) => (
+          ).map(({ key, label }) => (
             <button
               key={key}
               type="button"
               onClick={() => setActiveTab(key)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-5 py-1.5 text-xs font-medium transition ${
                 activeTab === key
-                  ? "bg-amber-500 text-slate-950"
-                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  ? "bg-white text-zinc-900 shadow-xs"
+                  : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
               {label}
             </button>
           ))}
         </div>
 
-        {plan && (
-          <div className="flex items-center gap-2">
+        {showPrompts && (
+          <div className="trio-card mb-5 rounded-2xl p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-zinc-900">
+                Agent Trio System Prompts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPrompts(false)}
+                className="text-xs font-medium text-zinc-500 hover:text-zinc-900"
+              >
+                Close
+              </button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {Object.entries(prompts).map(([role, promptText]) => (
+                <div
+                  key={role}
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 p-3"
+                >
+                  <div className="mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+                    {role.replace(/_/g, " ")}
+                  </div>
+                  <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] text-zinc-700">
+                    {promptText}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "schedule" && (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="trio-card rounded-2xl p-5 sm:p-6 lg:col-span-7">
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-zinc-900">
+                    Event schedule
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Your approved event timeline
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700">
+                  <Calendar className="h-3.5 w-3.5 text-zinc-400" />
+                  {timeSpan}
+                </span>
+              </div>
+
+              <div className="relative space-y-1">
+                {schedule.map((slot, idx) => {
+                  const style = ROLE_STYLES[idx % ROLE_STYLES.length];
+                  return (
+                    <div
+                      key={`${slot.start_time}-${idx}`}
+                      className="grid grid-cols-[52px_18px_1fr_auto] items-center gap-3 border-b border-zinc-100 py-3 last:border-b-0"
+                    >
+                      <span className="font-mono text-xs font-medium text-zinc-500">
+                        {slot.start_time}
+                      </span>
+                      <div className="relative flex justify-center">
+                        {idx < schedule.length - 1 && (
+                          <span className="absolute top-3 bottom-[-28px] w-px bg-zinc-200" />
+                        )}
+                        <span
+                          className={`relative z-10 h-2 w-2 rounded-full ${style.dot}`}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-zinc-900">
+                          {slot.title}
+                        </div>
+                        {slot.notes && (
+                          <div className="truncate text-[11px] text-zinc-400">
+                            {slot.notes}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${style.pill}`}
+                      >
+                        {slot.owner}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-5 lg:col-span-5">
+              <BudgetDonut
+                items={plan.artifact.budget}
+                totalBudget={plan.brief.total_budget}
+                currency={plan.brief.currency}
+                isBudgetVerified={isBudgetVerified}
+              />
+              <ChecklistCard
+                items={plan.artifact.checklist}
+                checkedTasks={checkedTasks}
+                onToggle={toggleTask}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === "budget" && (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <BudgetDonut
+                items={plan.artifact.budget}
+                totalBudget={plan.brief.total_budget}
+                currency={plan.brief.currency}
+                isBudgetVerified={isBudgetVerified}
+              />
+            </div>
+            <div className="trio-card rounded-2xl p-5 sm:p-6 lg:col-span-7">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-zinc-900">
+                    Detailed budget breakdown
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    {formatMoney(totalAllocated, plan.brief.currency)} of{" "}
+                    {formatMoney(plan.brief.total_budget, plan.brief.currency)}{" "}
+                    allocated
+                  </p>
+                </div>
+                {isBudgetVerified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Budget verified
+                  </span>
+                )}
+              </div>
+              <div className="divide-y divide-zinc-100">
+                {plan.artifact.budget.map((item) => {
+                  const pct = Math.round(
+                    (item.allocated_amount / plan.brief.total_budget) * 100,
+                  );
+                  return (
+                    <div key={item.category} className="py-3.5">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="font-semibold text-zinc-900">
+                          {item.category}
+                        </span>
+                        <span className="font-mono font-medium text-zinc-800">
+                          {formatMoney(
+                            item.allocated_amount,
+                            plan.brief.currency,
+                          )}{" "}
+                          ({pct}%)
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {item.rationale}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "checklist" && (
+          <ChecklistCard
+            items={plan.artifact.checklist}
+            checkedTasks={checkedTasks}
+            onToggle={toggleTask}
+            detailed
+          />
+        )}
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={handleCopyMarkdown}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-400"
+              className="trio-card inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50"
             >
-              <Copy className="h-3.5 w-3.5" />
-              {copied ? "Copied!" : "Copy MD"}
+              <Copy className="h-3.5 w-3.5 text-zinc-500" />
+              {copied ? "Copied!" : "Copy as Markdown"}
             </button>
             <button
               type="button"
               onClick={handleDownloadJson}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-400"
+              className="trio-card inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50"
             >
-              <Download className="h-3.5 w-3.5" />
-              JSON
+              <Download className="h-3.5 w-3.5 text-zinc-500" />
+              Download JSON
             </button>
           </div>
-        )}
-      </div>
-
-      {activeTab === "prompts" ? (
-        <div className="space-y-3">
-          {Object.entries(prompts).map(([role, text]) => (
-            <div
-              key={role}
-              className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5"
-            >
-              <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-amber-400">
-                {role.replace("_", " ")}
-              </div>
-              <pre className="whitespace-pre-wrap font-mono text-xs text-slate-300">
-                {text}
-              </pre>
-            </div>
-          ))}
+          <button
+            type="button"
+            onClick={onHome}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Event
+          </button>
         </div>
-      ) : !plan ? (
-        <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
-          Your verified Schedule, Budget Split, and Checklist will appear here.
-        </div>
-      ) : activeTab === "schedule" ? (
-        <div className="space-y-2.5">
-          {plan.artifact.schedule.map((slot, idx) => (
-            <div
-              key={idx}
-              className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="text-sm font-semibold text-white">{slot.title}</div>
-                {slot.notes && (
-                  <p className="text-xs text-slate-400">{slot.notes}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <span className="rounded-md bg-slate-800 px-2 py-1 text-slate-300">
-                  {slot.owner}
-                </span>
-                <span className="font-mono font-semibold text-amber-300">
-                  {slot.start_time} – {slot.end_time}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : activeTab === "budget" ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm">
-            <div className="flex items-center gap-2">
-              <span className="text-slate-300">Total Allocated</span>
-              {isBudgetVerified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Budget verified
-                </span>
-              )}
-            </div>
-            <span className="font-mono font-bold text-emerald-300">
-              {totalAllocated.toLocaleString()} /{" "}
-              {plan.brief.total_budget.toLocaleString()} {plan.brief.currency}
-            </span>
-          </div>
-          {plan.artifact.budget.map((item, idx) => {
-            const pct = Math.min(
-              100,
-              Math.round((item.allocated_amount / plan.brief.total_budget) * 100),
-            );
-            return (
-              <div
-                key={idx}
-                className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5"
-              >
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-white">{item.category}</span>
-                  <span className="font-mono text-amber-300">
-                    {item.allocated_amount.toLocaleString()} {plan.brief.currency} (
-                    {pct}%)
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-400"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <p className="mt-1.5 text-xs text-slate-400">{item.rationale}</p>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {plan.artifact.checklist.map((item, idx) => {
-            const isDone = checkedTasks[idx] ?? item.is_done;
-            return (
-              <label
-                key={idx}
-                className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 hover:border-slate-700"
-              >
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={isDone}
-                    onChange={() => toggleTask(idx)}
-                    className="h-4 w-4 rounded accent-amber-500"
-                  />
-                  <span
-                    className={`text-sm ${
-                      isDone ? "text-slate-500 line-through" : "text-slate-100"
-                    }`}
-                  >
-                    {item.task}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-400">{item.due_timing}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-semibold uppercase ${
-                      item.priority === "high"
-                        ? "bg-rose-500/20 text-rose-300"
-                        : item.priority === "medium"
-                          ? "bg-amber-500/20 text-amber-300"
-                          : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {item.priority}
-                  </span>
-                </div>
-              </label>
-            );
-          })}
-        </div>
-      )}
+      </main>
     </div>
   );
 }
