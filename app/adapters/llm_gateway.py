@@ -39,10 +39,19 @@ from app.domain.models import (
 
 GEMINI_TIMEOUT = httpx.Timeout(connect=5.0, read=25.0, write=10.0, pool=5.0)
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+DEFAULT_MODEL_CANDIDATES = (
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+)
 
 
 class _TransientUpstreamError(Exception):
     """Internal marker for retryable HTTP statuses."""
+
+
+class _ModelNotFoundError(Exception):
+    """Internal marker when a Gemini model ID returns HTTP 404."""
 
 
 class GeminiLlmGateway:
@@ -51,7 +60,7 @@ class GeminiLlmGateway:
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-2.5-flash",
+        model: str = "gemini-flash-latest",
         client: httpx.AsyncClient | None = None,
     ) -> None:
         """Configure Gemini API credentials, model, and optional shared client."""
@@ -124,12 +133,16 @@ class GeminiLlmGateway:
             issues=issues,
         )
 
+    def _candidate_models(self) -> tuple[str, ...]:
+        """Return ordered unique model candidates starting with configured model."""
+        ordered = [
+            self._model,
+            *(m for m in DEFAULT_MODEL_CANDIDATES if m != self._model),
+        ]
+        return tuple(ordered)
+
     async def _call_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
-        """Call Gemini generateContent and parse JSON response safely."""
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self._model}:generateContent"
-        )
+        """Call Gemini generateContent across fallback models and parse JSON."""
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -139,19 +152,30 @@ class GeminiLlmGateway:
             },
         }
         headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
+        for model in self._candidate_models():
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent"
+            )
+            try:
+                body = await self._post_with_retry(url, headers, payload)
+                self._model = model
+                return _extract_gemini_json(body)
+            except _ModelNotFoundError:
+                continue
+            except httpx.TimeoutException as exc:
+                raise PlanningTimeoutError(
+                    "Gemini API request timed out", context={"model": model}
+                ) from exc
+            except (_TransientUpstreamError, httpx.HTTPError) as exc:
+                raise UpstreamUnavailableError(
+                    "Gemini API request failed", context={"model": model}
+                ) from exc
 
-        try:
-            body = await self._post_with_retry(url, headers, payload)
-        except httpx.TimeoutException as exc:
-            raise PlanningTimeoutError(
-                "Gemini API request timed out", context={"model": self._model}
-            ) from exc
-        except (_TransientUpstreamError, httpx.HTTPError) as exc:
-            raise UpstreamUnavailableError(
-                "Gemini API request failed", context={"model": self._model}
-            ) from exc
-
-        return _extract_gemini_json(body)
+        raise UpstreamUnavailableError(
+            "No configured Gemini model endpoint was available",
+            context={"models": list(self._candidate_models())},
+        )
 
     @retry(
         retry=retry_if_exception_type(
@@ -173,6 +197,8 @@ class GeminiLlmGateway:
             async with httpx.AsyncClient(timeout=GEMINI_TIMEOUT) as client:
                 response = await client.post(url, headers=headers, json=payload)
 
+        if response.status_code == 404:
+            raise _ModelNotFoundError(f"Gemini model returned HTTP 404: {url}")
         if response.status_code in RETRYABLE_STATUS_CODES:
             raise _TransientUpstreamError(f"Transient HTTP {response.status_code}")
         if response.status_code >= 400:
