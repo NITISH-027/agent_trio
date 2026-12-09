@@ -179,3 +179,64 @@ def test_gemini_gateway_rejects_malformed_or_non_finite_json(payload_text: str) 
                 )
 
     asyncio.run(run())
+
+
+def test_gemini_gateway_falls_back_on_404_and_fails_when_all_404() -> None:
+    calls: list[str] = []
+
+    def fallback_handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if len(calls) == 1:
+            return httpx.Response(404, json={"error": "not found"})
+        payload = {"strategy_summary": "Fallback worked", "steps": []}
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}]
+            },
+        )
+
+    def all_404_handler(request: httpx.Request) -> httpx.Response:
+        del request
+        return httpx.Response(404, json={"error": "gone"})
+
+    async def run() -> None:
+        async with _mock_client(fallback_handler) as client:
+            gw = GeminiLlmGateway("fake-key", model="retired-model", client=client)
+            res = await gw.run_mastermind(_brief())
+            assert res.strategy_summary == "Fallback worked"
+            assert len(calls) == 2
+
+        async with _mock_client(all_404_handler) as client:
+            gw = GeminiLlmGateway("fake-key", model="retired-model", client=client)
+            with pytest.raises(UpstreamUnavailableError):
+                await gw.run_mastermind(_brief())
+
+    asyncio.run(run())
+
+
+def test_gemini_gateway_rejects_boolean_and_non_numeric_budget() -> None:
+    for bad in ("true", "{}"):
+        raw_json = (
+            '{"schedule": [], "budget": [{"category": "Hall", '
+            f'"allocated_amount": {bad}'
+            '}], "checklist": []}'
+        )
+
+        def handler(request: httpx.Request, txt: str = raw_json) -> httpx.Response:
+            del request
+            return httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": txt}]}}]},
+            )
+
+        async def run(h=handler) -> None:
+            async with _mock_client(h) as client:
+                gw = GeminiLlmGateway("fake-key", client=client)
+                with pytest.raises(UpstreamUnavailableError):
+                    await gw.run_workhorse_draft(
+                        _brief(),
+                        TaskAssignment("Plan", (AssignedStep("S1", "O", "C"),)),
+                    )
+
+        asyncio.run(run())

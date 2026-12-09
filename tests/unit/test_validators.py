@@ -165,3 +165,18 @@ def test_should_allow_adjacent_schedule_slots_without_clash() -> None:
         checklist=(ChecklistItem("Confirm AV", "2 days before", "high"),),
     )
     assert validate_work_artifact(brief, artifact) == []
+
+
+def test_should_flag_empty_sections_and_negative_budget_item() -> None:
+    brief = _sample_brief()
+    empty_artifact = WorkArtifact(schedule=(), budget=(), checklist=())
+    categories = {i.category for i in validate_work_artifact(brief, empty_artifact)}
+    assert {"budget_missing", "schedule_missing", "checklist_missing"} <= categories
+
+    neg_artifact = WorkArtifact(
+        schedule=(ScheduleItem("09:00", "10:00", "Setup", "Ops Lead"),),
+        budget=(BudgetItem("Venue", -500.0, "Invalid"),),
+        checklist=(ChecklistItem("Power", "1 day before", "low"),),
+    )
+    neg_categories = {i.category for i in validate_work_artifact(brief, neg_artifact)}
+    assert "negative_budget" in neg_categories

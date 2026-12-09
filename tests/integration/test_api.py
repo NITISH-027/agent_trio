@@ -153,3 +153,37 @@ def test_past_date_and_huge_guest_count_return_422(client: TestClient) -> None:
     )
     assert resp.status_code == 422
     assert resp.headers["content-type"].startswith("application/problem+json")
+
+
+class CrashingOrchestrator(EventTrioOrchestrator):
+    """Test double that raises an unexpected non-AppError exception."""
+
+    async def execute(self, brief: EventBrief, on_trace=None) -> EventPlan:  # type: ignore[override]
+        del brief, on_trace
+        raise RuntimeError("Unexpected crash")
+
+
+def test_unexpected_exception_returns_opaque_500_and_sse_error(
+    client: TestClient,
+) -> None:
+    app.dependency_overrides[get_orchestrator] = lambda: CrashingOrchestrator(
+        SimulatedLlmGateway()
+    )
+    payload = {
+        "event_type": "Workshop",
+        "event_date": "2026-12-28",
+        "total_budget": 10000,
+        "guest_count": 20,
+    }
+    with TestClient(app, raise_server_exceptions=False) as safe_client:
+        health = safe_client.get("/health")
+        assert health.headers["x-content-type-options"] == "nosniff"
+        resp = safe_client.post("/api/plan", json=payload)
+        assert resp.status_code == 500
+        assert resp.headers["content-type"].startswith("application/problem+json")
+        assert resp.json()["title"] == "InternalServerError"
+
+        sse = safe_client.post("/api/plan/stream", json=payload)
+        assert sse.status_code == 200
+        assert "event: error" in sse.text
+        assert "InternalServerError" in sse.text
