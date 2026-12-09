@@ -2,7 +2,8 @@
 
 A multi-agent AI event planner where **Mastermind**, **Workhorse**, and **Devil's Advocate** collaborate to turn a short event brief into a checked schedule, exact budget split, and interactive checklist.
 
-**Live Demo:** `[Replace with your live URL]`
+**Live Demo:** `https://agent-trio-event-planner.onrender.com`
+**LinkedIn Post:** `https://lnkd.in/p/djcHFJrT`
 
 ---
 
