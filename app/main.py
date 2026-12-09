@@ -37,21 +37,17 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="The Agent Trio — AI Event Planner",
         version="0.1.0",
-        description=(
-            "Mastermind, Workhorse, and Devil's Advocate collaborating on event plans."
-        ),
+        description="Mastermind, Workhorse, and Devil's Advocate event planner.",
     )
     application.state.orchestrator_factory = _build_orchestrator
     application.state.prompt_catalog = get_prompt_catalog()
     application.middleware("http")(canonical_request_logging)
     register_exception_handlers(application)
     application.include_router(router)
-
     if STATIC_DIR.is_dir():
         application.mount(
             "/", StaticFiles(directory=str(STATIC_DIR), html=True), name="spa"
         )
-
     return application
 
 

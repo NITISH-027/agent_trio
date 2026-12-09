@@ -65,41 +65,41 @@ async def stream_plan(
     orchestrator: OrchestratorDep,
 ) -> StreamingResponse:
     """Stream live Agent Trio trace events via Server-Sent Events (SSE)."""
-    brief = payload.to_domain()
+    return StreamingResponse(
+        _stream_events(payload, orchestrator), media_type="text/event-stream"
+    )
 
-    async def event_stream() -> AsyncIterator[str]:
-        queue: asyncio.Queue[str | None] = asyncio.Queue()
 
-        async def on_trace(event: AgentTraceEvent) -> None:
-            data = json.dumps(asdict(event))
-            await queue.put(f"event: trace\ndata: {data}\n\n")
+async def _stream_events(
+    payload: EventBriefRequest, orchestrator: EventTrioOrchestrator
+) -> AsyncIterator[str]:
+    """Drive orchestrator execution into an async SSE chunk generator."""
+    queue: asyncio.Queue[str | None] = asyncio.Queue()
+    task = asyncio.create_task(_run_stream_pipeline(payload, orchestrator, queue))
+    try:
+        while (chunk := await queue.get()) is not None:
+            yield chunk
+    finally:
+        if not task.done():
+            task.cancel()
 
-        async def run_pipeline() -> None:
-            try:
-                plan = await orchestrator.execute(brief, on_trace=on_trace)
-                final_json = EventPlanResponse.from_domain(plan).model_dump_json()
-                await queue.put(f"event: complete\ndata: {final_json}\n\n")
-            except AppError as exc:
-                err_json = json.dumps(
-                    {
-                        "status": exc.status,
-                        "title": type(exc).__name__,
-                        "detail": exc.message,
-                    }
-                )
-                await queue.put(f"event: error\ndata: {err_json}\n\n")
-            finally:
-                await queue.put(None)
 
-        task = asyncio.create_task(run_pipeline())
-        try:
-            while True:
-                chunk = await queue.get()
-                if chunk is None:
-                    break
-                yield chunk
-        finally:
-            if not task.done():
-                task.cancel()
+async def _run_stream_pipeline(
+    payload: EventBriefRequest,
+    orchestrator: EventTrioOrchestrator,
+    queue: asyncio.Queue[str | None],
+) -> None:
+    """Run orchestrator and enqueue SSE trace, complete, or error frames."""
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
+    async def on_trace(event: AgentTraceEvent) -> None:
+        await queue.put(f"event: trace\ndata: {json.dumps(asdict(event))}\n\n")
+
+    try:
+        plan = await orchestrator.execute(payload.to_domain(), on_trace=on_trace)
+        final_json = EventPlanResponse.from_domain(plan).model_dump_json()
+        await queue.put(f"event: complete\ndata: {final_json}\n\n")
+    except AppError as exc:
+        err = {"status": exc.status, "title": type(exc).__name__, "detail": exc.message}
+        await queue.put(f"event: error\ndata: {json.dumps(err)}\n\n")
+    finally:
+        await queue.put(None)

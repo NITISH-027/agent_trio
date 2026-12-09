@@ -5,6 +5,7 @@ from dataclasses import asdict
 from pydantic import BaseModel, Field
 
 from app.domain.models import EventBrief, EventPlan
+from app.domain.validators import MAX_GUEST_COUNT, MAX_TOTAL_BUDGET
 
 
 class EventBriefRequest(BaseModel):
@@ -12,8 +13,8 @@ class EventBriefRequest(BaseModel):
 
     event_type: str = Field(..., min_length=2, max_length=120)
     event_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
-    total_budget: float = Field(..., gt=0, le=100_000_000)
-    guest_count: int = Field(..., gt=0, le=1_000_000)
+    total_budget: float = Field(..., gt=0, le=MAX_TOTAL_BUDGET)
+    guest_count: int = Field(..., gt=0, le=MAX_GUEST_COUNT)
     currency: str = Field(default="INR", min_length=1, max_length=10)
     notes: str = Field(default="", max_length=1000)
 

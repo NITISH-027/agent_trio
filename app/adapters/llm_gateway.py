@@ -22,6 +22,7 @@ from app.adapters.prompts import (
     build_workhorse_draft_prompt,
     build_workhorse_revise_prompt,
 )
+from app.adapters.simulated_gateway import SimulatedLlmGateway
 from app.domain.errors import PlanningTimeoutError, UpstreamUnavailableError
 from app.domain.models import (
     AssignedStep,
@@ -37,12 +38,16 @@ from app.domain.models import (
     WorkArtifact,
 )
 
+__all__ = ["GeminiLlmGateway", "SimulatedLlmGateway"]
+
 GEMINI_TIMEOUT = httpx.Timeout(connect=5.0, read=25.0, write=10.0, pool=5.0)
+GEMINI_TEMPERATURE = 0.3
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 DEFAULT_MODEL_CANDIDATES = (
+    "gemini-flash-lite-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
     "gemini-flash-latest",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
 )
 
 
@@ -60,7 +65,7 @@ class GeminiLlmGateway:
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-flash-latest",
+        model: str = "gemini-flash-lite-latest",
         client: httpx.AsyncClient | None = None,
     ) -> None:
         """Configure Gemini API credentials, model, and optional shared client."""
@@ -73,24 +78,23 @@ class GeminiLlmGateway:
         raw = await self._call_json(MASTERMIND_SYSTEM, build_mastermind_prompt(brief))
         steps = tuple(
             AssignedStep(
-                step_id=str(item.get("step_id", f"S{idx + 1}")),
+                step_id=str(item.get("step_id", f"S{idx}")),
                 objective=str(item.get("objective", "")),
                 constraints=str(item.get("constraints", "")),
             )
-            for idx, item in enumerate(_as_list(raw.get("steps")))
+            for idx, item in enumerate(_as_dict_list(raw.get("steps")), start=1)
         )
         return TaskAssignment(
-            strategy_summary=str(raw.get("strategy_summary", "Structured event plan.")),
+            strategy_summary=str(raw.get("strategy_summary", "Event plan strategy")),
             steps=steps,
         )
 
     async def run_workhorse_draft(
         self, brief: EventBrief, assignment: TaskAssignment
     ) -> WorkArtifact:
-        """Ask Workhorse to draft the initial schedule, budget, and checklist."""
+        """Ask Workhorse to build the initial schedule, budget, and checklist."""
         raw = await self._call_json(
-            WORKHORSE_DRAFT_SYSTEM,
-            build_workhorse_draft_prompt(brief, assignment),
+            WORKHORSE_DRAFT_SYSTEM, build_workhorse_draft_prompt(brief, assignment)
         )
         return _parse_work_artifact(raw)
 
@@ -100,7 +104,7 @@ class GeminiLlmGateway:
         previous_artifact: WorkArtifact,
         issues: tuple[CritiqueIssue, ...],
     ) -> WorkArtifact:
-        """Ask Workhorse to revise the draft to resolve all critique issues."""
+        """Ask Workhorse to fix all flagged issues in a revised draft."""
         raw = await self._call_json(
             WORKHORSE_REVISE_SYSTEM,
             build_workhorse_revise_prompt(brief, previous_artifact, issues),
@@ -113,19 +117,11 @@ class GeminiLlmGateway:
         artifact: WorkArtifact,
         deterministic_issues: tuple[CritiqueIssue, ...],
     ) -> CritiqueReport:
-        """Ask Devil's Advocate to audit the draft and deterministic findings."""
-        raw = await self._call_json(
-            DEVILS_ADVOCATE_SYSTEM,
-            build_devils_advocate_prompt(brief, artifact, deterministic_issues),
-        )
+        """Ask Devil's Advocate to audit Workhorse's draft for flaws and risks."""
+        prompt = build_devils_advocate_prompt(brief, artifact, deterministic_issues)
+        raw = await self._call_json(DEVILS_ADVOCATE_SYSTEM, prompt)
         issues = tuple(
-            CritiqueIssue(
-                severity=_normalize_severity(item.get("severity")),
-                category=str(item.get("category", "general_risk")),
-                description=str(item.get("description", "")),
-                fix_instruction=str(item.get("fix_instruction", "")),
-            )
-            for item in _as_list(raw.get("issues"))
+            _parse_critique_issue(item) for item in _as_dict_list(raw.get("issues"))
         )
         return CritiqueReport(
             is_approved=bool(raw.get("is_approved", False)),
@@ -143,39 +139,35 @@ class GeminiLlmGateway:
 
     async def _call_json(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
         """Call Gemini generateContent across fallback models and parse JSON."""
-        payload = {
-            "system_instruction": {"parts": [{"text": system_prompt}]},
-            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "temperature": 0.3,
-            },
-        }
+        payload = _build_gemini_payload(system_prompt, user_prompt)
         headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
         for model in self._candidate_models():
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model}:generateContent"
-            )
-            try:
-                body = await self._post_with_retry(url, headers, payload)
+            body = await self._try_model(model, headers, payload)
+            if body is not None:
                 self._model = model
                 return _extract_gemini_json(body)
-            except _ModelNotFoundError:
-                continue
-            except httpx.TimeoutException as exc:
-                raise PlanningTimeoutError(
-                    "Gemini API request timed out", context={"model": model}
-                ) from exc
-            except (_TransientUpstreamError, httpx.HTTPError) as exc:
-                raise UpstreamUnavailableError(
-                    "Gemini API request failed", context={"model": model}
-                ) from exc
-
         raise UpstreamUnavailableError(
             "No configured Gemini model endpoint was available",
             context={"models": list(self._candidate_models())},
         )
+
+    async def _try_model(
+        self, model: str, headers: dict[str, str], payload: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Invoke one model endpoint, returning None on HTTP 404 for fallback."""
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            return await self._post_with_retry(url, headers, payload)
+        except _ModelNotFoundError:
+            return None
+        except httpx.TimeoutException as exc:
+            raise PlanningTimeoutError(
+                "Gemini API request timed out", context={"model": model}
+            ) from exc
+        except (_TransientUpstreamError, httpx.HTTPError) as exc:
+            raise UpstreamUnavailableError(
+                "Gemini API request failed", context={"model": model}
+            ) from exc
 
     @retry(
         retry=retry_if_exception_type(
@@ -189,14 +181,7 @@ class GeminiLlmGateway:
         self, url: str, headers: dict[str, str], payload: dict[str, Any]
     ) -> dict[str, Any]:
         """Execute HTTP POST with explicit timeouts and bounded retries."""
-        if self._external_client is not None:
-            response = await self._external_client.post(
-                url, headers=headers, json=payload, timeout=GEMINI_TIMEOUT
-            )
-        else:
-            async with httpx.AsyncClient(timeout=GEMINI_TIMEOUT) as client:
-                response = await client.post(url, headers=headers, json=payload)
-
+        response = await self._send_post(url, headers, payload)
         if response.status_code == 404:
             raise _ModelNotFoundError(f"Gemini model returned HTTP 404: {url}")
         if response.status_code in RETRYABLE_STATUS_CODES:
@@ -206,6 +191,29 @@ class GeminiLlmGateway:
                 f"Gemini API returned HTTP {response.status_code}"
             )
         return cast(dict[str, Any], response.json())
+
+    async def _send_post(
+        self, url: str, headers: dict[str, str], payload: dict[str, Any]
+    ) -> httpx.Response:
+        """Send an async HTTP POST using injected or ephemeral httpx client."""
+        if self._external_client is not None:
+            return await self._external_client.post(
+                url, headers=headers, json=payload, timeout=GEMINI_TIMEOUT
+            )
+        async with httpx.AsyncClient(timeout=GEMINI_TIMEOUT) as client:
+            return await client.post(url, headers=headers, json=payload)
+
+
+def _build_gemini_payload(system_prompt: str, user_prompt: str) -> dict[str, Any]:
+    """Construct the JSON body for Gemini generateContent."""
+    return {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": GEMINI_TEMPERATURE,
+        },
+    }
 
 
 def _extract_gemini_json(body: dict[str, Any]) -> dict[str, Any]:
@@ -224,9 +232,28 @@ def _extract_gemini_json(body: dict[str, Any]) -> dict[str, Any]:
     return parsed
 
 
+def _parse_critique_issue(item: dict[str, Any]) -> CritiqueIssue:
+    """Convert an untyped critique issue object into a CritiqueIssue."""
+    return CritiqueIssue(
+        severity=_normalize_severity(item.get("severity")),
+        category=str(item.get("category", "risk")),
+        description=str(item.get("description", "Issue detected")),
+        fix_instruction=str(item.get("fix_instruction", "Revise draft")),
+    )
+
+
 def _parse_work_artifact(raw: dict[str, Any]) -> WorkArtifact:
     """Convert untyped JSON dict into a typed WorkArtifact."""
-    schedule = tuple(
+    return WorkArtifact(
+        schedule=_parse_schedule_items(raw.get("schedule")),
+        budget=_parse_budget_items(raw.get("budget")),
+        checklist=_parse_checklist_items(raw.get("checklist")),
+    )
+
+
+def _parse_schedule_items(raw_items: object) -> tuple[ScheduleItem, ...]:
+    """Parse schedule items from JSON list."""
+    return tuple(
         ScheduleItem(
             start_time=str(item.get("start_time", "09:00")),
             end_time=str(item.get("end_time", "10:00")),
@@ -234,28 +261,35 @@ def _parse_work_artifact(raw: dict[str, Any]) -> WorkArtifact:
             owner=str(item.get("owner", "Coordinator")),
             notes=str(item.get("notes", "")),
         )
-        for item in _as_list(raw.get("schedule"))
+        for item in _as_dict_list(raw_items)
     )
-    budget = tuple(
+
+
+def _parse_budget_items(raw_items: object) -> tuple[BudgetItem, ...]:
+    """Parse budget items from JSON list."""
+    return tuple(
         BudgetItem(
             category=str(item.get("category", "General")),
             allocated_amount=_to_float(item.get("allocated_amount", 0.0)),
             rationale=str(item.get("rationale", "")),
         )
-        for item in _as_list(raw.get("budget"))
+        for item in _as_dict_list(raw_items)
     )
-    checklist = tuple(
+
+
+def _parse_checklist_items(raw_items: object) -> tuple[ChecklistItem, ...]:
+    """Parse checklist items from JSON list."""
+    return tuple(
         ChecklistItem(
             task=str(item.get("task", "Prepare item")),
             due_timing=str(item.get("due_timing", "1 week before")),
             priority=_normalize_priority(item.get("priority")),
         )
-        for item in _as_list(raw.get("checklist"))
+        for item in _as_dict_list(raw_items)
     )
-    return WorkArtifact(schedule=schedule, budget=budget, checklist=checklist)
 
 
-def _as_list(value: object) -> list[dict[str, Any]]:
+def _as_dict_list(value: object) -> list[dict[str, Any]]:
     """Safely coerce a JSON field into a list of dicts."""
     if not isinstance(value, list):
         return []
@@ -287,100 +321,3 @@ def _normalize_priority(value: object) -> TaskPriority:
     if lowered == "low":
         return "low"
     return "medium"
-
-
-class SimulatedLlmGateway:
-    """Deterministic fallback gateway when no GEMINI_API_KEY is configured."""
-
-    async def run_mastermind(self, brief: EventBrief) -> TaskAssignment:
-        """Return a structured decomposition for demo mode."""
-        return TaskAssignment(
-            strategy_summary=(
-                f"Plan {brief.event_type} for {brief.guest_count} guests within "
-                f"{brief.total_budget:.0f} {brief.currency} with buffer & contingency."
-            ),
-            steps=(
-                AssignedStep(
-                    "S1", "Design non-overlapping schedule", "Include setup & buffers"
-                ),
-                AssignedStep(
-                    "S2",
-                    "Allocate budget across venue, food, AV, and contingency",
-                    f"Total <= {brief.total_budget:.0f}",
-                ),
-                AssignedStep(
-                    "S3", "Create prioritized preparation checklist", "Cover risks"
-                ),
-            ),
-        )
-
-    async def run_workhorse_draft(
-        self, brief: EventBrief, assignment: TaskAssignment
-    ) -> WorkArtifact:
-        """Produce an initial draft (intentionally includes 1 buffer/budget check)."""
-        del assignment
-        return WorkArtifact(
-            schedule=(
-                ScheduleItem("09:00", "10:00", "Venue Setup & AV Check", "Ops Lead"),
-                ScheduleItem(
-                    "10:00", "12:00", f"{brief.event_type} Main Session", "Host"
-                ),
-                ScheduleItem("12:00", "13:00", "Refreshments & Networking", "Catering"),
-            ),
-            budget=(
-                BudgetItem(
-                    "Venue & Seating", round(brief.total_budget * 0.35, 2), "Hall"
-                ),
-                BudgetItem(
-                    "Food & Drinks", round(brief.total_budget * 0.40, 2), "Guests"
-                ),
-                BudgetItem(
-                    "AV & Supplies", round(brief.total_budget * 0.15, 2), "Audio"
-                ),
-                BudgetItem(
-                    "Contingency", round(brief.total_budget * 0.10, 2), "Buffer"
-                ),
-            ),
-            checklist=(
-                ChecklistItem(
-                    "Confirm venue booking & power backup", "2 weeks before", "high"
-                ),
-                ChecklistItem("Finalize catering headcount", "3 days before", "high"),
-                ChecklistItem(
-                    "Test mic, projector, and check-in desk", "1 day before", "medium"
-                ),
-            ),
-        )
-
-    async def run_workhorse_revise(
-        self,
-        brief: EventBrief,
-        previous_artifact: WorkArtifact,
-        issues: tuple[CritiqueIssue, ...],
-    ) -> WorkArtifact:
-        """Return the revised artifact."""
-        del brief, issues
-        return previous_artifact
-
-    async def run_devils_advocate(
-        self,
-        brief: EventBrief,
-        artifact: WorkArtifact,
-        deterministic_issues: tuple[CritiqueIssue, ...],
-    ) -> CritiqueReport:
-        """Approve if deterministic checks pass; otherwise flag them."""
-        del brief, artifact
-        if deterministic_issues:
-            return CritiqueReport(
-                is_approved=False,
-                summary="Deterministic checks found issues to fix.",
-                issues=deterministic_issues,
-            )
-        return CritiqueReport(
-            is_approved=True,
-            summary=(
-                "Schedule has no clashes, budget fits within limit, "
-                "and checklist is ready."
-            ),
-            issues=(),
-        )
