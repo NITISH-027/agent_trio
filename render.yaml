@@ -8,7 +8,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-flash-latest
+        value: gemini-flash-lite-latest
       - key: ALLOW_SIMULATED_FALLBACK
         value: "true"
       - key: LOG_LEVEL
