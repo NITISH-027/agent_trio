@@ -57,6 +57,9 @@ export function useEventPlannerStream() {
           handleSseBlock(block, setState);
         }
       }
+      if (buffer.trim()) {
+        handleSseBlock(buffer, setState);
+      }
     } catch (err) {
       if ((err as Error).name === "AbortError") return;
       setState((prev) => ({
@@ -92,10 +95,18 @@ function handleSseBlock(
   }
 
   if (!dataText) return;
-  const parsed = JSON.parse(dataText);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(dataText);
+  } catch {
+    throw new Error(`Malformed SSE payload for event '${eventName}'`);
+  }
 
   if (eventName === "trace") {
-    setState((prev) => ({ ...prev, trace: [...prev.trace, parsed as AgentTraceEvent] }));
+    setState((prev) => ({
+      ...prev,
+      trace: [...prev.trace, parsed as AgentTraceEvent],
+    }));
   } else if (eventName === "complete") {
     setState((prev) => ({
       ...prev,
@@ -103,10 +114,11 @@ function handleSseBlock(
       plan: parsed as EventPlanResponse,
     }));
   } else if (eventName === "error") {
+    const errPayload = parsed as { detail?: string };
     setState((prev) => ({
       ...prev,
       isLoading: false,
-      error: parsed.detail ?? "Agent pipeline failed",
+      error: errPayload.detail ?? "Agent pipeline failed",
     }));
   }
 }

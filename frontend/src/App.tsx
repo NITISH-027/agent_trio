@@ -16,7 +16,7 @@ export function App() {
 
   useEffect(() => {
     fetch("/api/prompts")
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("Failed"))))
       .then((data) => setPrompts(data.prompts ?? {}))
       .catch(() => setPrompts({}));
   }, []);

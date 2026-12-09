@@ -1,11 +1,9 @@
 import type { EventPlanResponse } from "../types/planner";
+import { sumBudgetAllocated } from "./currency";
 
 export function formatPlanAsMarkdown(plan: EventPlanResponse): string {
   const { brief, artifact, final_critique } = plan;
-  const totalAllocated = artifact.budget.reduce(
-    (sum, item) => sum + item.allocated_amount,
-    0,
-  );
+  const totalAllocated = sumBudgetAllocated(artifact.budget);
 
   const scheduleLines = artifact.schedule.map(
     (item) =>
