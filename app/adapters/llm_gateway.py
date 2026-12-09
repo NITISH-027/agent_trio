@@ -1,6 +1,7 @@
 """LLM gateway adapters: Gemini REST client and deterministic demo fallback."""
 
 import json
+import math
 from typing import Any, cast
 
 import httpx
@@ -297,15 +298,23 @@ def _as_dict_list(value: object) -> list[dict[str, Any]]:
 
 
 def _to_float(value: object) -> float:
-    """Safely convert numeric JSON value to float."""
+    """Safely convert finite numeric JSON values to float."""
+    if isinstance(value, bool):
+        raise UpstreamUnavailableError("Gemini returned boolean for numeric budget")
     if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
+        parsed = float(value)
+    elif isinstance(value, str):
         try:
-            return float(value)
-        except ValueError:
-            return 0.0
-    return 0.0
+            parsed = float(value)
+        except ValueError as exc:
+            raise UpstreamUnavailableError(
+                f"Gemini returned invalid numeric value: {value!r}"
+            ) from exc
+    else:
+        raise UpstreamUnavailableError("Gemini returned non-numeric budget amount")
+    if not math.isfinite(parsed):
+        raise UpstreamUnavailableError("Gemini returned non-finite numeric amount")
+    return parsed
 
 
 def _normalize_severity(value: object) -> IssueSeverity:

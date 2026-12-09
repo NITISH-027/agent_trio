@@ -56,14 +56,20 @@ def validate_event_brief(brief: EventBrief) -> None:
 
 
 def _parse_iso_date(raw_date: str) -> date:
-    """Parse an ISO YYYY-MM-DD date string."""
+    """Parse an ISO YYYY-MM-DD date string and reject past dates."""
     try:
-        return date.fromisoformat(raw_date.strip())
+        parsed = date.fromisoformat(raw_date.strip())
     except ValueError as exc:
         raise ValidationFailedError(
             "event_date must be a valid YYYY-MM-DD date",
             context={"event_date": raw_date},
         ) from exc
+    if parsed < date.today():
+        raise ValidationFailedError(
+            "event_date cannot be in the past",
+            context={"event_date": raw_date},
+        )
+    return parsed
 
 
 def parse_clock_minutes(clock: str) -> int | None:
