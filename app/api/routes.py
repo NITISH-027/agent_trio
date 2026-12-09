@@ -7,7 +7,7 @@ from dataclasses import asdict
 from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 
 from app.api.config import get_settings
@@ -36,9 +36,11 @@ async def health_check() -> HealthResponse:
 
 @router.get("/api/prompts", response_model=PromptCatalogResponse)
 async def read_prompts(
+    response: Response,
     prompts: Annotated[dict[str, str], Depends(get_prompts)],
 ) -> PromptCatalogResponse:
     """Expose the structured Agent Trio system prompts."""
+    response.headers["cache-control"] = "public, max-age=3600"
     return PromptCatalogResponse(prompts=prompts)
 
 

@@ -1,11 +1,24 @@
-import { useEffect, useState } from "react";
-import { AgentWarRoom } from "./components/AgentWarRoom";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { EventForm } from "./components/EventForm";
-import { PlanResults } from "./components/PlanResults";
 import { useEventPlannerStream } from "./hooks/useEventPlannerStream";
 import type { EventBriefInput } from "./types/planner";
 
+const AgentWarRoom = lazy(() =>
+  import("./components/AgentWarRoom").then((m) => ({ default: m.AgentWarRoom })),
+);
+const PlanResults = lazy(() =>
+  import("./components/PlanResults").then((m) => ({ default: m.PlanResults })),
+);
+
 type ScreenMode = "form" | "working" | "result";
+
+function LoadingShell() {
+  return (
+    <main className="flex min-h-screen items-center justify-center p-6 text-sm text-zinc-600">
+      Loading workspace...
+    </main>
+  );
+}
 
 export function App() {
   const { isLoading, error, trace, plan, startPlanning, reset } =
@@ -54,26 +67,30 @@ export function App() {
 
   if (screen === "result" && plan) {
     return (
-      <PlanResults
-        plan={plan}
-        prompts={prompts}
-        onHome={handleHome}
-        onViewTrace={() => setViewTrace(true)}
-      />
+      <Suspense fallback={<LoadingShell />}>
+        <PlanResults
+          plan={plan}
+          prompts={prompts}
+          onHome={handleHome}
+          onViewTrace={() => setViewTrace(true)}
+        />
+      </Suspense>
     );
   }
 
   if (screen === "working") {
     return (
-      <AgentWarRoom
-        trace={trace}
-        plan={plan}
-        isLoading={isLoading}
-        error={error}
-        onHome={handleHome}
-        onRetry={handleRetry}
-        onViewPlan={plan ? () => setViewTrace(false) : undefined}
-      />
+      <Suspense fallback={<LoadingShell />}>
+        <AgentWarRoom
+          trace={trace}
+          plan={plan}
+          isLoading={isLoading}
+          error={error}
+          onHome={handleHome}
+          onRetry={handleRetry}
+          onViewPlan={plan ? () => setViewTrace(false) : undefined}
+        />
+      </Suspense>
     );
   }
 
